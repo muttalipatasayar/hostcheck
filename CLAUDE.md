@@ -139,6 +139,23 @@ Two consequences that bite:
   who gets past Basic Auth, so binding to `127.0.0.1` behind the reverse proxy
   remains the boundary. Do not expose the backend directly.
 
+### Static page security headers — nginx, not the backend
+
+The backend's `SecurityHeadersMiddleware` only covers `/api` responses. The HTML
+document and `/assets/` are served by nginx and get their CSP, `X-Frame-Options`
+etc. from `deploy/nginx-guvenlik-basliklari.conf` (installed as
+`snippets/hostcheck-statik-basliklar.conf` by `deploy/guvenlik-basliklari-dagit.sh`).
+Until 6 Dec 2026 the page had **none** — the panel could be framed (clickjacking).
+
+- Every static `location` that declares its own `add_header` must `include` the
+  snippet again: nginx drops inherited `add_header`s in such blocks, and
+  `= /index.html` (Cache-Control) is exactly the document that needs them.
+- Do **not** include it in `/api` locations — the backend already sends
+  `X-Frame-Options`; two copies become `DENY, DENY`.
+- Adding any external resource (CDN, map tile, analytics, font) means updating
+  that CSP. `SADECE_DOGRULA=1 bash deploy/guvenlik-basliklari-dagit.sh` checks the
+  live headers without sudo.
+
 ### Backend: one router per tool
 
 `backend/routers/*.py` are self-contained — each defines its own Pydantic request/response models inline rather than sharing a central `schemas.py`. Adding a tool means: new router file + one `include_router()` line in `main.py`. Shared pieces are deliberately few:
