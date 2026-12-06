@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   FolderOpen, Plug, X, RefreshCw, FolderPlus, Upload,
-  Star, Loader2, AlertTriangle,
+  Star, Loader2, AlertTriangle, ShieldAlert,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useTarget } from '../../context/TargetContext'
 import { useSavedConnections } from '../../hooks/useSavedConnections'
-import { useFtpSession, joinPath, parentPath } from '../../hooks/useFtpSession'
+import { useFtpSession, joinPath, parentPath, FTP_VARSAYILAN_PORT } from '../../hooks/useFtpSession'
 import { useHotkeys } from '../../hooks/useHotkeys'
 import RemoteWindowFrame from '../remote/RemoteWindowFrame'
 import SavedConnectionsList from '../remote/SavedConnectionsList'
@@ -18,6 +18,22 @@ import { DropOverlay, UploadQueue } from './UploadDrop'
 import { apiHataMesaji } from '../../lib/apiHata'
 
 const EDIT_LIMIT = 1024 * 1024  // backend MAX_INLINE_EDIT_BYTES ile uyumlu
+const VARSAYILAN_PORT = String(FTP_VARSAYILAN_PORT)
+const BOS_FORM = { host: '', port: VARSAYILAN_PORT, username: '', password: '' }
+
+// Araç yalnızca düz FTP konuşur. Teknisyen alışkanlıkla SFTP/FTPS portu
+// girerse bağlantı denemeden önce neden çalışmayacağını söyle.
+const PORT_IPUCU = {
+  '22': '22 SSH/SFTP portudur — FTP genellikle 21 numaralı porttadır.',
+  '990': '990 örtük FTPS portudur — bu araç yalnızca düz FTP destekler (genellikle 21).',
+}
+
+// Aralık 2026 öncesi kayıtlar SFTP bağlantısıydı (protocol alanı yok, port
+// çoğunlukla 22). Seçildiğinde port 22'yi doldurup kesin başarısız olacak bir
+// FTP denemesi yaptırmasınlar: FTP'nin varsayılan portuna taşınır.
+const eskiKaydiTasi = (c) => (c && c.host
+  ? (c.protocol === 'ftp' ? c : { host: c.host, username: c.username, port: VARSAYILAN_PORT, protocol: 'ftp' })
+  : null)
 
 // Küçük eylem diyaloğu (yeni klasör / yeniden adlandır / chmod / silme onayı)
 function ActionDialog({ title, label, initial = '', placeholder, confirmLabel, danger, message, onConfirm, onClose }) {
@@ -76,7 +92,7 @@ function ActionDialog({ title, label, initial = '', placeholder, confirmLabel, d
 
 export default function FTPManager() {
   const ftp = useFtpSession()
-  const [form, setForm] = useState({ host: '', port: '22', username: '', password: '' })
+  const [form, setForm] = useState(BOS_FORM)
   const [dialog, setDialog] = useState(null)       // { type, entry? }
   const [editorPath, setEditorPath] = useState(null)
   const [uploads, setUploads] = useState([])
@@ -89,6 +105,8 @@ export default function FTPManager() {
   const saved = useSavedConnections(
     'ftp_saved_connections',
     (a, b) => a.host === b.host && a.port === b.port && a.username === b.username,
+    8,
+    eskiKaydiTasi,
   )
 
   // Paylaşılan hedefi TEK YÖNLÜ tüket: mount'ta host alanına ön-doldur
@@ -116,15 +134,22 @@ export default function FTPManager() {
     if (!f.host?.trim() || !f.username?.trim()) return
     const ok = await ftp.connect(f)
     if (ok) {
-      saved.save({ host: f.host.trim(), port: String(f.port || 22), username: f.username.trim() })
+      // Müşterinin FTP şifresi bağlantıdan sonra bileşen durumunda kalmasın
+      setForm(prev => ({ ...prev, password: '' }))
+      saved.save({
+        host: f.host.trim(), port: String(f.port || VARSAYILAN_PORT),
+        username: f.username.trim(), protocol: 'ftp',
+      })
     }
   }
 
   const newConnection = () => {
     ftp.disconnect()
-    setForm({ host: '', port: '22', username: '', password: '' })
+    setForm(BOS_FORM)
     setUploads([])
   }
+
+  const portIpucu = PORT_IPUCU[String(form.port).trim()]
 
   const opError = (err, fallback) => toast.error(apiHataMesaji(err, fallback))
 
@@ -212,8 +237,8 @@ export default function FTPManager() {
         iconBg="linear-gradient(135deg, rgba(245,192,74,0.2) 0%, rgba(245,158,11,0.12) 100%)"
         title="FTP Dosyaları"
         subtitle={connected
-          ? `${ftp.session.server} — SFTP oturumu aktif`
-          : 'Sunucu dosyalarını tarayıcıdan yönetin — SFTP (FTP/FTPS sonraki sürümde)'}
+          ? `${ftp.session.server} — FTP oturumu aktif`
+          : 'Sunucu dosyalarını tarayıcıdan yönetin — FTP (port 21)'}
         showNewConnection={connected}
         onNewConnection={newConnection}
       />
@@ -228,7 +253,7 @@ export default function FTPManager() {
               </p>
               <span className="text-label-sm px-2 py-0.5 rounded font-mono"
                 style={{ background: 'rgba(59,127,255,0.08)', color: '#3b7eff' }}>
-                SFTP
+                FTP
               </span>
             </div>
 
@@ -245,12 +270,19 @@ export default function FTPManager() {
               </div>
               <div>
                 <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Port</label>
-                <input type="number" className="input-field w-full" placeholder="22"
+                <input type="number" className="input-field w-full" placeholder={VARSAYILAN_PORT}
                   value={form.port}
                   onChange={e => setForm(f => ({ ...f, port: e.target.value }))}
                   min="1" max="65535" />
               </div>
             </div>
+
+            {portIpucu && (
+              <p className="text-label-sm mb-3 flex items-center gap-1.5" style={{ color: '#b45309' }}>
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                {portIpucu}
+              </p>
+            )}
 
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
@@ -259,7 +291,7 @@ export default function FTPManager() {
                   value={form.username}
                   onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
                   onKeyDown={e => e.key === 'Enter' && connect()}
-                  autoComplete="username" />
+                  autoComplete="off" spellCheck={false} />
               </div>
               <div>
                 <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Şifre</label>
@@ -267,7 +299,10 @@ export default function FTPManager() {
                   value={form.password}
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                   onKeyDown={e => e.key === 'Enter' && connect()}
-                  autoComplete="current-password" />
+                  // Bu MÜŞTERİNİN şifresi, teknisyenin panel girişi değil:
+                  // "current-password" tarayıcıyı onu panel adresi için
+                  // kaydetmeye (ve buluta senkronlamaya) davet ediyordu.
+                  autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" />
               </div>
             </div>
 
@@ -279,23 +314,29 @@ export default function FTPManager() {
               </div>
             )}
 
-            <button
-              onClick={() => connect()}
-              disabled={ftp.connecting || !form.host || !form.username}
-              className="btn-primary flex items-center gap-2"
-            >
-              {ftp.connecting
-                ? <><Loader2 className="w-4 h-4 animate-spin" /> Bağlanıyor…</>
-                : <><Plug className="w-4 h-4" /> Bağlan</>}
-            </button>
+            <div className="flex items-center gap-4 flex-wrap">
+              <button
+                onClick={() => connect()}
+                disabled={ftp.connecting || !form.host || !form.username}
+                className="btn-primary flex items-center gap-2"
+              >
+                {ftp.connecting
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Bağlanıyor…</>
+                  : <><Plug className="w-4 h-4" /> Bağlan</>}
+              </button>
+              <p className="text-label-sm flex items-center gap-1.5" style={{ color: '#9da5be' }}>
+                <ShieldAlert className="w-3.5 h-3.5 flex-shrink-0" />
+                FTP şifresizdir: kullanıcı adı, şifre ve dosyalar sunucuya açık metin iletilir.
+              </p>
+            </div>
           </div>
 
           <SavedConnectionsList
             items={saved.items}
             icon={<FolderOpen className="w-3.5 h-3.5" style={{ color: '#f5c04a' }} />}
             iconBg="rgba(245,192,74,0.1)"
-            subtitle={(c) => `SFTP · port ${c.port}`}
-            onSelect={(c) => setForm({ ...c, password: '' })}
+            subtitle={(c) => `FTP · port ${c.port}`}
+            onSelect={(c) => setForm({ host: c.host, port: c.port, username: c.username, password: '' })}
             onRemove={saved.remove}
           />
         </div>
@@ -304,7 +345,7 @@ export default function FTPManager() {
       {/* ── Dosya yöneticisi penceresi ─────────────────────────────────────── */}
       <RemoteWindowFrame
         tabIcon={<FolderOpen className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#f5c04a' }} />}
-        tabLabel={connected ? ftp.session.server : 'sftp'}
+        tabLabel={connected ? ftp.session.server : 'ftp'}
         isFullscreen={false}
         isConnected={connected}
         isConnecting={ftp.connecting}
@@ -314,7 +355,7 @@ export default function FTPManager() {
         {!connected ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3" style={{ background: '#0d0f13' }}>
             <FolderOpen className="w-16 h-16" style={{ color: '#f2f4fa' }} />
-            <p className="text-body-md" style={{ color: '#9da5be' }}>SFTP bağlantısı bekleniyor</p>
+            <p className="text-body-md" style={{ color: '#9da5be' }}>FTP bağlantısı bekleniyor</p>
           </div>
         ) : (
           <div
@@ -412,7 +453,7 @@ export default function FTPManager() {
               )}
               <div className="flex-1" />
               <span className="text-label-sm font-mono" style={{ color: '#9da5be' }}>
-                SFTP · {ftp.session.features.join(' · ') || 'temel'}
+                FTP · {ftp.session.features.join(' · ') || 'temel'}
               </span>
             </div>
 

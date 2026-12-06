@@ -61,6 +61,12 @@ sertleştirmeleri (içerik uzunluk sınırı, kategori rengi regex'i, yazma
 uçlarındaki rate limit) doğrular. `conftest.py` süiti geçici bir veritabanına
 yönlendirir ve rate limiti kapatır.
 
+`test_ftp.py` FTP dosya yöneticisini aynı süreçte koşan bir **pyftpdlib**
+sunucusuna (geliştirme bağımlılığı) ve pyftpdlib'in taklit edemediği Pure-FTPd
+davranışları için betikli bir sahte sunucuya karşı test eder; ağ gerekmez.
+Loopback SSRF kapısında yasaklı olduğundan entegrasyon testleri `loopback_izni`
+fikstürüyle kapıyı yalnızca loopback için gevşetir.
+
 İki kural:
 
 - **`conftest.py` rate limit'i kapatır.** Uçlar 10-20/dakika sınırlı; onlarca
@@ -203,6 +209,54 @@ Things that will bite you here:
 - **Google is optional.** Without `PAGESPEED_API_KEY` those sections are simply
   absent. Do not try keyless PSI calls — Google bills anonymous use to a shared
   project whose daily quota is permanently 0, so every request returns 429.
+
+### FTP Dosyaları (`routers/ftp/`)
+
+**Yalnızca düz FTP** (Aralık 2026, sahibin kararı): SFTP backend'i kaldırıldı,
+FTPS yok, backend başka `protocol` değerini 400 ile reddeder. FTP şifresizdir;
+arayüz bunu söyler — "FTPS'e geçelim" önerisi bu kararı geri almaktır.
+
+**Hedef FTP sunucusu güvenilmez girdidir** (müşteri kendi sunucusunu verebilir).
+`ftp_backend.py` başındaki liste yük taşır: PASV IP'si yok sayılır
+(`trust_server_pasv_ipv4_address=False`, test sabitler), aktif mod kapalı,
+çok satırlı yanıt / listeleme bayt-satır-süre sınırlı, sunucuya giden her metinde
+kontrol karakteri reddedilir (CR/LF ile ikinci komut). Loopback / link-local /
+metadata hedefleri yasak, **özel ağlar bilerek serbest** (iç ağdaki hosting
+sunucuları — SSH/RDP ile aynı model); bağlantı çözülen IP'ye yapılır.
+Adres sınıfı yetmez: `_yerel_ag_hedefi_mi` makinenin KENDİ adreslerini (genel IP
+dahil) ve Docker/sanal köprü arkasındaki konteynerleri de kapatır — guacd
+127.0.0.1'e yayınlı olsa da köprü IP'sinden (172.17.0.x:4822) erişilebiliyordu.
+
+Things that will bite you here:
+
+- **Tek kontrol bağlantısı = tek konuşmacı.** İki komut aynı anda giderse
+  yanıtlar kayar ve DELE'nin sonucu RNFR'ye atfedilir. Yol çözümleme dahil HER
+  sunucu konuşması `session._islem` içinde (kilit + hata çevirisi) yapılır.
+  İstek iptal edilirse thread komutun ortasında olabilir → oturum feda edilir.
+- **Yarıda kesilen aktarımda sunucular farklı sayıda yanıt verir** (gerçek
+  sunucularla ölçüldü): vsftpd/ProFTPD veri kapanınca 426 + ABOR'a ayrıca bir
+  yanıt; **Pure-FTPd ABOR görmeden hiç konuşmaz**. `_iptal_senkronu`: ABOR →
+  `TYPE I` işaretçisi → işaretçinin satırına kadar her satır tüketilir. NOOP
+  KULLANMAYIN: kısıtlı Pure-FTPd derlemeleri NOOP'a 500 der (nabız da TYPE I).
+- **Özyinelemeli silme linke girmez — üç bağımsız işaretle.** pyftpdlib (ve
+  stat() kullanan sunucular) MLSD'de dizin linkini `dir` gösterir VE PWD'de
+  mantıksal yolu söyler; tek işaretle hedefin içeriği silinirdi. MLSD + LIST
+  (`link_duyarli`) + PWD karşılaştırması; biri link derse yalnızca link silinir.
+- **`LIST -a`**: çoğu sunucu `-a` olmadan `.htaccess`'i gizler. MLSD yoksa
+  (vsftpd) dizine CWD edilip argümansız `LIST -a` gönderilir — LIST argümanı
+  bazı sunucularda glob'tur (`[köşeli]` adlı dizin).
+- **Tel kodlaması latin-1** (bayt-şeffaf): ftplib'in utf-8 varsayılanı tek bir
+  cp1254 dosya adında tüm listelemeyi düşürürdü.
+- **Başarısız yükleme yalnızca KENDİ yarattığı dosyayı siler.** Hedef önceden
+  varsa DELE gönderilmez: atomik yükleme yapan sunucularda (ProFTPD
+  HiddenStores, Pure-FTPd NoTruncate) orijinal sağlamdır; teknisyen uyarılır.
+- **Satır içi düzenleyici UTF-8 olmayan dosyayı açmaz (415)** — `errors="replace"`
+  ile açıp kaydetmek cp1254 dosyadaki tüm Türkçe karakterleri yok ederdi.
+- **Temizlik adımı zaman aşımına uğrarsa oturum kilit bırakılmadan sert düşer**
+  (`_temizle`); thread kontrol soketinde kalmış olabilir.
+- **`safe_join` `strip()` yapmaz ve ardışık `/`'leri tekler.** `"rapor.pdf "`
+  ayrı bir dosyadır; `normpath("//")` ise `"//"` döner ve kök `/` iken "kök
+  silinemez" kontrolünü atlatırdı.
 
 ### Data
 

@@ -5,6 +5,10 @@ import { ensureAdminAccess } from '../lib/adminAuth'
 // FTP oturumu: session_id yalnızca X-FTP-Session header'ında taşınır (URL'ye
 // yazılmaz). İndirme istisnadır: backend'den tek kullanımlık bilet alınır ve
 // native Save dialog için <a href> o bileti taşır.
+//
+// Araç YALNIZCA düz FTP konuşur (SFTP/FTPS yok) — backend başka protokolü reddeder.
+
+export const FTP_VARSAYILAN_PORT = 21
 
 export const joinPath = (dir, name) => (dir === '/' ? `/${name}` : `${dir}/${name}`)
 
@@ -61,9 +65,9 @@ export function useFtpSession() {
     }
     try {
       const res = await axios.post('/api/ftp/session', {
-        protocol: 'sftp',
+        protocol: 'ftp',
         host: form.host.trim(),
-        port: parseInt(form.port, 10) || 22,
+        port: parseInt(form.port, 10) || FTP_VARSAYILAN_PORT,
         username: form.username.trim(),
         password: form.password || '',
       })

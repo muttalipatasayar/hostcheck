@@ -4,3 +4,4 @@
 -r requirements.txt
 pytest>=8.0
 pip-audit>=2.7        # bağımlılık zafiyet taraması: python -m pip_audit
+pyftpdlib>=2.2,<3  # FTP testleri: aynı süreçte gerçek FTP sunucusu (tests/test_ftp.py)
