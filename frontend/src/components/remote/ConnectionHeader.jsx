@@ -13,11 +13,11 @@ export default function ConnectionHeader({ icon, iconBg, title, subtitle, showNe
           >
             {icon}
           </div>
-          <h1 className="text-headline-md font-semibold" style={{ color: '#1a1d2e' }}>
+          <h1 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)' }}>
             {title}
           </h1>
         </div>
-        <p className="text-body-md pl-11" style={{ color: '#6b7388' }}>
+        <p className="text-body-md pl-11" style={{ color: 'var(--on-surface-variant)' }}>
           {subtitle}
         </p>
       </div>
@@ -27,9 +27,9 @@ export default function ConnectionHeader({ icon, iconBg, title, subtitle, showNe
           onClick={onNewConnection}
           className="flex items-center gap-2 px-3 py-2 rounded-btn text-body-sm font-medium flex-shrink-0"
           style={{
-            background: 'rgba(255,180,171,0.1)',
-            color: '#ffb4ab',
-            border: '1px solid rgba(255,180,171,0.25)',
+            background: 'var(--error-row)',
+            color: 'var(--error-strong)',
+            border: '1px solid var(--error-border)',
           }}
         >
           <RotateCcw className="w-3.5 h-3.5" />

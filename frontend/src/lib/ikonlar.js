@@ -1,0 +1,31 @@
+// ÜRETİLDİ — elle düzenlemeyin. Kaynak: HostCheck Tonal Icons, scripts/tasarim-al.mjs
+// Her ikon: [etiket, öznitelikler] listesi; 24×24 ızgara, çizgi rengi currentColor.
+export const IKONLAR = {
+  "admin-key":[["circle",{"cx":"8","cy":"15","r":"4"}],["path",{"d":"m11 12 9-9M17 6l3 3"}]],
+  "alert":[["path",{"d":"M12 3 2 20h20z"}],["path",{"d":"M12 10v4M12 17h.01"}]],
+  "arrow-right":[["path",{"d":"M5 12h14M13 6l6 6-6 6"}]],
+  "blacklist":[["path",{"d":"M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"}]],
+  "canned-replies":[["path",{"d":"M4 5h16v11H8l-4 4z"}]],
+  "check":[["path",{"d":"m5 12 5 5 9-10"}]],
+  "chevron-down":[["path",{"d":"m6 9 6 6 6-6"}]],
+  "dns-history":[["path",{"d":"M3 12a9 9 0 1 0 3-6.7L3 8"}],["path",{"d":"M3 3v5h5M12 7v5l3 2"}]],
+  "dns-propagation":[["circle",{"cx":"12","cy":"12","r":"2"}],["path",{"d":"M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"}]],
+  "dns-records":[["path",{"d":"M4 6h16M4 12h16M4 18h10"}]],
+  "external":[["path",{"d":"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"}]],
+  "ftp":[["path",{"d":"M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"}]],
+  "globe":[["circle",{"cx":"12","cy":"12","r":"9"}],["path",{"d":"M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"}]],
+  "ip-lookup":[["path",{"d":"M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"}],["circle",{"cx":"12","cy":"10","r":"2.5"}]],
+  "mail":[["rect",{"x":"3","y":"5","width":"18","height":"14","rx":"2"}],["path",{"d":"m3 7 9 6 9-6"}]],
+  "menu":[["path",{"d":"M4 6h16M4 12h16M4 18h16"}]],
+  "more":[["circle",{"cx":"5","cy":"12","r":"1.2"}],["circle",{"cx":"12","cy":"12","r":"1.2"}],["circle",{"cx":"19","cy":"12","r":"1.2"}]],
+  "overview":[["rect",{"x":"3","y":"3","width":"7","height":"7","rx":"1.5"}],["rect",{"x":"14","y":"3","width":"7","height":"7","rx":"1.5"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"1.5"}],["rect",{"x":"14","y":"14","width":"7","height":"7","rx":"1.5"}]],
+  "play":[["path",{"d":"M7 4v16l13-8z"}]],
+  "quick-check":[["path",{"d":"M13 2 4 14h7l-1 8 9-12h-7z"}]],
+  "rdp":[["rect",{"x":"3","y":"4","width":"18","height":"12","rx":"2"}],["path",{"d":"M8 20h8M12 16v4"}]],
+  "report":[["path",{"d":"M6 3h9l5 5v13H6z"}],["path",{"d":"M14 3v6h6M9 13h8M9 17h6"}]],
+  "search":[["circle",{"cx":"11","cy":"11","r":"7"}],["path",{"d":"m20 20-4-4"}]],
+  "server":[["rect",{"x":"4","y":"4","width":"16","height":"6","rx":"2"}],["rect",{"x":"4","y":"14","width":"16","height":"6","rx":"2"}],["path",{"d":"M8 7h.01M8 17h.01"}]],
+  "site-speed":[["path",{"d":"M12 14l4-4"}],["path",{"d":"M3.3 19a10 10 0 1 1 17.4 0"}]],
+  "ssh":[["path",{"d":"m4 17 6-5-6-5M12 19h8"}]],
+  "ssl":[["rect",{"x":"4","y":"11","width":"16","height":"10","rx":"2"}],["path",{"d":"M8 11V7a4 4 0 0 1 8 0v4"}]]
+}

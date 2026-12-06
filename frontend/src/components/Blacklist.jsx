@@ -9,10 +9,10 @@ import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
 
 const STATUS_CONFIG = {
-  healthy: { icon: CheckCircle2,  color: '#4a6cf7', dot: 'status-dot-healthy', label: 'Temiz' },
-  error:   { icon: XCircle,       color: '#ffb4ab', dot: 'status-dot-error',   label: 'Listeli' },
-  warning: { icon: AlertTriangle, color: '#ffb786', dot: 'status-dot-warning', label: 'Doğrulanamadı' },
-  info:    { icon: Info,          color: '#3b7eff', dot: 'status-dot-pending', label: 'Bilgi' },
+  healthy: { icon: CheckCircle2,  color: 'var(--primary)', dot: 'status-dot-healthy', label: 'Temiz' },
+  error:   { icon: XCircle,       color: 'var(--error-strong)', dot: 'status-dot-error',   label: 'Listeli' },
+  warning: { icon: AlertTriangle, color: 'var(--warning)', dot: 'status-dot-warning', label: 'Doğrulanamadı' },
+  info:    { icon: Info,          color: 'var(--primary)', dot: 'status-dot-pending', label: 'Bilgi' },
 }
 
 export default function Blacklist() {
@@ -46,15 +46,15 @@ export default function Blacklist() {
         <div className="flex items-center gap-3 mb-1">
           <div
             className="w-8 h-8 rounded-btn flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, rgba(255,180,171,0.2) 0%, rgba(255,146,133,0.15) 100%)' }}
+            style={{ background: 'var(--secondary-container)' }}
           >
-            <ShieldAlert className="w-4 h-4" style={{ color: '#ff8a80' }} />
+            <ShieldAlert className="w-4 h-4" style={{ color: 'var(--error-strong)' }} />
           </div>
-          <h1 className="text-headline-md font-semibold" style={{ color: '#1a1d2e', letterSpacing: '-0.01em' }}>
+          <h1 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)', letterSpacing: '-0.01em' }}>
             Blacklist / RBL
           </h1>
         </div>
-        <p className="text-body-md" style={{ color: '#6b7388' }}>
+        <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
           IP'nin spam kara listelerindeki durumu — 28 bölge, kod açıklamalarıyla
         </p>
       </div>
@@ -73,7 +73,7 @@ export default function Blacklist() {
             }
           </button>
           {!target.trim() && (
-            <p className="text-body-sm" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna IPv4 adresi veya alan adı yazın.
             </p>
           )}
@@ -83,12 +83,12 @@ export default function Blacklist() {
       <div className="px-8 pb-10 flex flex-col gap-4">
         {/* Yükleniyor */}
         {loading && (
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {[1, 2, 3, 4, 5, 6].map(i => (
               <div key={i} className="flex items-center gap-4 px-5 py-3 animate-pulse"
-                style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
-                <div className="h-3 w-40 rounded" style={{ background: '#f2f4fa' }} />
-                <div className="h-3 flex-1 rounded" style={{ background: '#f0f2f8' }} />
+                style={{ borderBottom: '1px solid var(--border-card)' }}>
+                <div className="h-3 w-40 rounded" style={{ background: 'var(--surface-container)' }} />
+                <div className="h-3 flex-1 rounded" style={{ background: 'var(--surface-container)' }} />
               </div>
             ))}
           </div>
@@ -97,24 +97,24 @@ export default function Blacklist() {
         {result && !loading && (
           <>
             {/* Özet */}
-            <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+            <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
               <div className="flex items-center gap-2 mb-2">
                 <span className={`status-dot ${overallCfg?.dot}`} />
                 <p className="text-body-sm font-medium" style={{ color: overallCfg?.color }}>
                   {overallCfg?.label}
                 </p>
-                <span className="font-mono text-body-sm" style={{ color: '#3b7eff' }}>{result.target}</span>
+                <span className="font-mono text-body-sm" style={{ color: 'var(--primary)' }}>{result.target}</span>
               </div>
-              <p className="text-body-sm" style={{ color: '#4a5068' }}>{result.summary}</p>
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{result.summary}</p>
             </div>
 
             {/* Her IP ayrı raporlanır */}
             {result.ips.map((rep) => (
               <div key={rep.ip} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2 px-1">
-                  <Server className="w-4 h-4" style={{ color: '#6b7388' }} />
-                  <p className="text-body-sm font-semibold font-mono" style={{ color: '#1a1d2e' }}>{rep.ip}</p>
-                  <p className="text-label-sm" style={{ color: '#9da5be' }}>
+                  <Server className="w-4 h-4" style={{ color: 'var(--on-surface-variant)' }} />
+                  <p className="text-body-sm font-semibold font-mono" style={{ color: 'var(--on-surface)' }}>{rep.ip}</p>
+                  <p className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
                     {rep.listed_count > 0
                       ? `${rep.listed_count}/${rep.checked_count} listede`
                       : `${rep.checked_count} bölge kontrol edildi`}
@@ -122,23 +122,23 @@ export default function Blacklist() {
                   </p>
                 </div>
 
-                <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+                <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
                   {rep.zones.map((z, i) => {
                     const cfg = STATUS_CONFIG[z.status]
                     return (
                       <div key={i} className="flex items-start gap-3 px-5 py-2.5"
-                        style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
+                        style={{ borderBottom: '1px solid var(--border-card)' }}>
                         <span className={`status-dot ${cfg.dot} mt-1.5 flex-shrink-0`} />
                         <div className="flex-shrink-0" style={{ minWidth: 200 }}>
-                          <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>{z.name}</p>
-                          <p className="text-label-sm font-mono" style={{ color: '#9da5be' }}>{z.zone}</p>
+                          <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>{z.name}</p>
+                          <p className="text-label-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>{z.zone}</p>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-body-sm" style={{ color: z.status === 'error' ? '#c14953' : '#6b7388' }}>
+                          <p className="text-body-sm" style={{ color: z.status === 'error' ? 'var(--error-strong)' : 'var(--on-surface-variant)' }}>
                             {z.detail}
                           </p>
                           {z.codes.length > 0 && (
-                            <p className="text-label-sm font-mono mt-0.5" style={{ color: '#9da5be' }}>
+                            <p className="text-label-sm font-mono mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>
                               {z.codes.join(' · ')}
                             </p>
                           )}
@@ -146,7 +146,7 @@ export default function Blacklist() {
                         <div className="flex-shrink-0 text-right">
                           <span className="text-label-sm font-medium" style={{ color: cfg.color }}>{cfg.label}</span>
                           {z.latency_ms != null && (
-                            <p className="text-label-sm font-mono flex items-center gap-1 justify-end" style={{ color: '#9da5be' }}>
+                            <p className="text-label-sm font-mono flex items-center gap-1 justify-end" style={{ color: 'var(--on-surface-variant)' }}>
                               <Clock className="w-3 h-3" />{z.latency_ms}ms
                             </p>
                           )}
@@ -161,20 +161,20 @@ export default function Blacklist() {
             {/* Hata analizi (ERROR_DB) */}
             {result.error_analysis && (
               <div className="rounded-card px-5 py-4"
-                style={{ background: 'rgba(255,180,171,0.06)', border: '1px solid rgba(255,180,171,0.15)' }}>
-                <p className="text-label-sm font-semibold mb-2" style={{ color: '#ffb4ab' }}>
+                style={{ background: 'var(--error-row)', border: '1px solid var(--error-border)' }}>
+                <p className="text-label-sm font-semibold mb-2" style={{ color: 'var(--error-strong)' }}>
                   {result.error_analysis.title}
                 </p>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Olası nedenler:</p>
-                <ul className="text-body-sm mb-3 pl-4 list-disc" style={{ color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Olası nedenler:</p>
+                <ul className="text-body-sm mb-3 pl-4 list-disc" style={{ color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.causes.map((c, i) => <li key={i}>{c}</li>)}
                 </ul>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Teknisyen adımları:</p>
-                <ol className="text-body-sm mb-3 pl-4 list-decimal" style={{ color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Teknisyen adımları:</p>
+                <ol className="text-body-sm mb-3 pl-4 list-decimal" style={{ color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.tech_steps.map((s, i) => <li key={i}>{s}</li>)}
                 </ol>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Müşteriye taslak yanıt:</p>
-                <p className="text-body-sm rounded-btn px-3 py-2" style={{ background: 'rgba(0,6,30,0.03)', color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Müşteriye taslak yanıt:</p>
+                <p className="text-body-sm rounded-btn px-3 py-2" style={{ background: 'var(--surface-container-low)', color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.draft}
                 </p>
               </div>
@@ -186,11 +186,11 @@ export default function Blacklist() {
         {!result && !loading && (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: 'rgba(255,180,171,0.06)' }}>
-              <ShieldAlert className="w-7 h-7 opacity-30" style={{ color: '#ff8a80' }} />
+              style={{ background: 'var(--error-row)' }}>
+              <ShieldAlert className="w-7 h-7 opacity-30" style={{ color: 'var(--error-strong)' }} />
             </div>
-            <p className="text-title-md font-medium mb-1" style={{ color: '#4a5068' }}>Blacklist / RBL</p>
-            <p className="text-body-md text-center max-w-xs" style={{ color: '#6b7388' }}>
+            <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Blacklist / RBL</p>
+            <p className="text-body-md text-center max-w-xs" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna IPv4 adresi veya alan adı yazın — alan adı girilirse çözülen her IP ayrı raporlanır
             </p>
           </div>

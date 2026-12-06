@@ -10,6 +10,7 @@ import { useTarget } from '../context/TargetContext'
 import { useYonetici } from '../context/YoneticiContext'
 import { useHotkeys } from '../hooks/useHotkeys'
 import { apiHataMesaji } from '../lib/apiHata'
+import { metinRengi } from '../lib/renk'
 
 // ─── Sabit kategoriler (built-in, API'den gelmiyor) ───────────────────────────
 
@@ -43,7 +44,7 @@ function Highlight({ text, query }) {
     <>
       {parts.map((p, i) =>
         i % 2 === 1
-          ? <mark key={i} style={{ background: 'rgba(245,158,11,0.2)', color: '#d97706', borderRadius: 2, padding: '0 1px' }}>{p}</mark>
+          ? <mark key={i} style={{ background: 'var(--warning-container)', color: 'var(--warning)', borderRadius: 2, padding: '0 1px' }}>{p}</mark>
           : p
       )}
     </>
@@ -260,8 +261,8 @@ export default function HazirYanitlar() {
     return (
       <div className="flex h-full items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3b7eff' }} />
-          <p className="text-body-md" style={{ color: '#6b7388' }}>Yanıtlar yükleniyor…</p>
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--primary)' }} />
+          <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>Yanıtlar yükleniyor…</p>
         </div>
       </div>
     )
@@ -273,18 +274,18 @@ export default function HazirYanitlar() {
 
         {/* ═══ SOL SIDEBAR ════════════════════════════════════════════ */}
         <aside className="flex flex-col w-56 flex-shrink-0 h-full"
-          style={{ background: '#ffffff', borderRight: '1px solid rgba(0,6,30,0.08)' }}>
+          style={{ background: 'var(--surface-card)', borderRight: '1px solid var(--border-card)' }}>
 
           {/* Başlık */}
           <div className="px-4 pt-5 pb-3 flex-shrink-0">
             <div className="flex items-center gap-2 mb-0.5">
               <div className="w-6 h-6 rounded flex items-center justify-center"
-                style={{ background: 'rgba(245,158,11,0.12)' }}>
-                <MessageSquare className="w-3.5 h-3.5" style={{ color: '#d97706' }} />
+                style={{ background: 'var(--warning-container)' }}>
+                <MessageSquare className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />
               </div>
-              <p className="text-body-sm font-semibold" style={{ color: '#1a1d2e' }}>Hazır Yanıtlar</p>
+              <p className="text-body-sm font-semibold" style={{ color: 'var(--on-surface)' }}>Hazır Yanıtlar</p>
             </div>
-            <p className="text-label-sm pl-8" style={{ color: '#9da5be' }}>
+            <p className="text-label-sm pl-8" style={{ color: 'var(--on-surface-variant)' }}>
               {responses.length} yanıt{pinCount > 0 ? ` · ${pinCount} sabitlenmiş` : ''}
             </p>
           </div>
@@ -294,14 +295,14 @@ export default function HazirYanitlar() {
           {/* Kategoriler */}
           <nav className="flex-1 overflow-y-auto px-2 pb-2">
             <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
-              <p className="text-label-sm font-medium uppercase tracking-wider" style={{ color: '#9da5be' }}>
+              <p className="text-label-sm font-medium uppercase tracking-wider" style={{ color: 'var(--on-surface-variant)' }}>
                 Kategoriler
               </p>
               {yonetici && (
                 <button
                   onClick={() => { setAddCatMode(v => !v); setNewCatName('') }}
                   className="w-5 h-5 rounded flex items-center justify-center transition-colors hover:opacity-80"
-                  style={{ background: addCatMode ? 'rgba(37,99,235,0.1)' : 'rgba(0,6,30,0.06)', color: addCatMode ? '#2563eb' : '#6b7388' }}
+                  style={{ background: addCatMode ? 'var(--secondary-container)' : 'var(--surface-container)', color: addCatMode ? 'var(--primary)' : 'var(--on-surface-variant)' }}
                   title="Yeni kategori ekle"
                 >
                   {addCatMode ? <X className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
@@ -318,14 +319,14 @@ export default function HazirYanitlar() {
                   <button
                     onClick={() => { setActiveCat(id); setQuery('') }}
                     className="flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-btn text-left transition-all"
-                    style={isActive ? { background: `${color}15`, color } : { color: '#6b7388' }}
+                    style={isActive ? { background: `${color}15`, color: metinRengi(color) } : { color: 'var(--on-surface-variant)' }}
                   >
                     <Icon className="w-3.5 h-3.5 flex-shrink-0" />
                     <span className="flex-1 text-body-sm font-medium truncate">{label}</span>
                     <span className="text-label-sm px-1.5 py-0.5 rounded tabular-nums"
                       style={isActive
-                        ? { background: `${color}22`, color }
-                        : { background: 'rgba(0,6,30,0.06)', color: '#9da5be' }}>
+                        ? { background: `${color}22`, color: metinRengi(color) }
+                        : { background: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
                       {count}
                     </span>
                   </button>
@@ -333,7 +334,7 @@ export default function HazirYanitlar() {
                     <button
                       onClick={() => handleDeleteCat(dbId, id)}
                       className="opacity-0 group-hover/catrow:opacity-100 transition-opacity w-5 h-5 flex items-center justify-center rounded hover:opacity-60 ml-0.5 flex-shrink-0"
-                      style={{ color: '#9da5be' }}
+                      style={{ color: 'var(--on-surface-variant)' }}
                       title="Kategoriyi sil"
                     >
                       <X className="w-3 h-3" />
@@ -351,7 +352,7 @@ export default function HazirYanitlar() {
                     ref={newCatRef}
                     type="text"
                     className="flex-1 text-body-sm rounded-btn px-2.5 py-1.5 outline-none"
-                    style={{ background: '#f0f2f8', border: '1px solid rgba(0,6,30,0.1)', color: '#1a1d2e' }}
+                    style={{ background: 'var(--surface-container)', border: '1px solid var(--border-card)', color: 'var(--on-surface)' }}
                     placeholder="Kategori adı…"
                     value={newCatName}
                     onChange={e => setNewCatName(e.target.value)}
@@ -365,7 +366,7 @@ export default function HazirYanitlar() {
                     onClick={handleAddCat}
                     disabled={!newCatName.trim()}
                     className="w-7 h-7 rounded-btn flex items-center justify-center transition-colors disabled:opacity-40"
-                    style={{ background: 'rgba(37,99,235,0.1)', color: '#2563eb' }}
+                    style={{ background: 'var(--secondary-container)', color: 'var(--primary)' }}
                   >
                     <Check className="w-3.5 h-3.5" />
                   </button>
@@ -376,7 +377,7 @@ export default function HazirYanitlar() {
 
           {/* Alt butonlar */}
           <div className="px-3 py-3 flex-shrink-0 flex flex-col gap-2"
-            style={{ borderTop: '1px solid rgba(0,6,30,0.08)' }}>
+            style={{ borderTop: '1px solid var(--border-card)' }}>
             {yonetici && (
               <button onClick={() => setModal({ mode: 'add' })}
                 className="btn-primary w-full flex items-center justify-center gap-2 text-body-sm">
@@ -395,21 +396,21 @@ export default function HazirYanitlar() {
 
           {/* Üst bar */}
           <div className="px-6 pt-5 pb-3 flex-shrink-0 flex items-center justify-between"
-            style={{ background: '#ffffff', borderBottom: '1px solid rgba(0,6,30,0.08)' }}>
+            style={{ background: 'var(--surface-card)', borderBottom: '1px solid var(--border-card)' }}>
             <div className="flex items-center gap-2.5">
               {!query && activeCat !== 'Tümü' && (() => {
                 const m = CAT_META[activeCat]; const Icon = m?.icon
                 return Icon ? <Icon className="w-4 h-4" style={{ color: m.color }} /> : null
               })()}
-              <h2 className="text-headline-md font-semibold" style={{ color: '#1a1d2e' }}>
+              <h2 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)' }}>
                 {query ? `"${query}" sonuçları` : activeCat === 'Tümü' ? 'Tüm Yanıtlar' : activeCat}
               </h2>
               <span className="text-label-sm px-2 py-0.5 rounded tabular-nums"
-                style={{ background: 'rgba(0,6,30,0.06)', color: '#6b7388' }}>
+                style={{ background: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
                 {filtered.length}
               </span>
               {query && (
-                <span className="text-label-sm" style={{ color: '#9da5be' }}>tüm kategorilerde</span>
+                <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>tüm kategorilerde</span>
               )}
             </div>
             <div className="flex items-center gap-2">
@@ -433,13 +434,13 @@ export default function HazirYanitlar() {
             {filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20">
                 <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
-                  style={{ background: 'rgba(0,6,30,0.04)' }}>
-                  <Search className="w-6 h-6 opacity-20" style={{ color: '#1a1d2e' }} />
+                  style={{ background: 'var(--surface-container)' }}>
+                  <Search className="w-6 h-6 opacity-20" style={{ color: 'var(--on-surface)' }} />
                 </div>
-                <p className="text-title-md font-medium mb-1" style={{ color: '#1a1d2e' }}>
+                <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface)' }}>
                   {query ? 'Sonuç bulunamadı' : 'Bu kategoride yanıt yok'}
                 </p>
-                <p className="text-body-md" style={{ color: '#6b7388' }}>
+                <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
                   {query ? `"${query}" ile eşleşen yanıt bulunamadı`
                     : yonetici ? 'Yeni Yanıt ile ekleyebilirsiniz'
                     : 'Bu kategoriye henüz yanıt eklenmemiş'}
@@ -530,8 +531,8 @@ function SectionHeader({ icon: Icon, label, count, color }) {
   return (
     <div className="flex items-center gap-2 mb-3">
       <Icon className="w-3.5 h-3.5" style={{ color, ...(label === 'Sabitlenmiş' ? { fill: color } : {}) }} />
-      <span className="text-label-sm font-semibold uppercase tracking-wider" style={{ color }}>{label}</span>
-      <span className="text-label-sm tabular-nums" style={{ color: `${color}99` }}>({count})</span>
+      <span className="text-label-sm font-semibold uppercase tracking-wider" style={{ color: metinRengi(color) }}>{label}</span>
+      <span className="text-label-sm tabular-nums" style={{ color: metinRengi(color) }}>({count})</span>
       <div className="flex-1 h-px ml-1" style={{ background: `${color}25` }} />
     </div>
   )
@@ -553,49 +554,49 @@ function ResponseCard({
       onClick={() => { if (!confirmDelete) onClick() }}
       className="group relative rounded-card overflow-hidden transition-all cursor-pointer"
       style={{
-        background: '#ffffff',
-        border:     `1px solid ${isCopied ? color + '55' : 'rgba(0,6,30,0.08)'}`,
+        background: 'var(--surface-card)',
+        border:     `1px solid ${isCopied ? color + '55' : 'var(--border-card)'}`,
         borderLeft: `3px solid ${isCopied ? color : color + '50'}`,
-        boxShadow:  '0 1px 3px rgba(0,6,30,0.05)',
+        boxShadow:  'none',
       }}
       onMouseEnter={e => {
         e.currentTarget.style.borderLeftColor = color
-        e.currentTarget.style.boxShadow = '0 3px 10px rgba(0,6,30,0.09)'
+        e.currentTarget.style.boxShadow = 'none'
         e.currentTarget.style.transform = 'translateY(-1px)'
       }}
       onMouseLeave={e => {
         e.currentTarget.style.borderLeftColor = isCopied ? color : color + '50'
-        e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,6,30,0.05)'
+        e.currentTarget.style.boxShadow = 'none'
         e.currentTarget.style.transform = ''
       }}
     >
       <div className="px-4 py-3">
         <div className="flex items-start justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            {isPinned && <Star className="w-3 h-3 flex-shrink-0" style={{ color: '#f59e0b', fill: '#f59e0b' }} />}
-            <h3 className="text-body-sm font-semibold leading-snug" style={{ color: '#1a1d2e' }}>
+            {isPinned && <Star className="w-3 h-3 flex-shrink-0" style={{ color: 'var(--warning)', fill: 'var(--warning)' }} />}
+            <h3 className="text-body-sm font-semibold leading-snug" style={{ color: 'var(--on-surface)' }}>
               <Highlight text={r.title} query={query} />
             </h3>
           </div>
           {!confirmDelete && (
             <div className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
               onClick={e => e.stopPropagation()}>
-              <ActionBtn onClick={e => { e.stopPropagation(); onCopy() }} title="Hızlı kopyala" color="#6b7388">
+              <ActionBtn onClick={e => { e.stopPropagation(); onCopy() }} title="Hızlı kopyala" color="var(--on-surface-variant)">
                 <Copy className="w-3.5 h-3.5" />
               </ActionBtn>
               {yonetici && (
                 <>
                   <ActionBtn onClick={e => { e.stopPropagation(); onPin() }} title={isPinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}
-                    color={isPinned ? '#f59e0b' : '#6b7388'}>
+                    color={isPinned ? 'var(--warning)' : 'var(--on-surface-variant)'}>
                     {isSaving
                       ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      : <Star className="w-3.5 h-3.5" style={isPinned ? { fill: '#f59e0b' } : {}} />
+                      : <Star className="w-3.5 h-3.5" style={isPinned ? { fill: 'var(--warning)' } : {}} />
                     }
                   </ActionBtn>
-                  <ActionBtn onClick={e => { e.stopPropagation(); onEdit() }} title="Düzenle" color="#6b7388">
+                  <ActionBtn onClick={e => { e.stopPropagation(); onEdit() }} title="Düzenle" color="var(--on-surface-variant)">
                     <Pencil className="w-3.5 h-3.5" />
                   </ActionBtn>
-                  <ActionBtn onClick={e => { e.stopPropagation(); setConfirmDelete(true) }} title="Sil" color="#6b7388">
+                  <ActionBtn onClick={e => { e.stopPropagation(); setConfirmDelete(true) }} title="Sil" color="var(--on-surface-variant)">
                     <Trash2 className="w-3.5 h-3.5" />
                   </ActionBtn>
                 </>
@@ -606,13 +607,13 @@ function ResponseCard({
 
         {showCategory && (
           <span className="inline-block text-label-sm px-2 py-0.5 rounded mb-2 font-medium"
-            style={{ background: `${color}15`, color }}>
+            style={{ background: `${color}15`, color: metinRengi(color) }}>
             {r.category}
           </span>
         )}
 
         <p className="text-body-sm" style={{
-          color: '#6b7388', lineHeight: '1.6',
+          color: 'var(--on-surface-variant)', lineHeight: '1.6',
           display: '-webkit-box', WebkitLineClamp: 3,
           WebkitBoxOrient: 'vertical', overflow: 'hidden',
         }}>
@@ -622,17 +623,17 @@ function ResponseCard({
         <div className="flex items-center justify-between mt-2">
           <div className="flex items-center gap-3">
             {useCount > 0 && (
-              <span className="flex items-center gap-1 text-label-sm" style={{ color: '#9da5be' }}>
+              <span className="flex items-center gap-1 text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 <Hash className="w-3 h-3" />{useCount}
               </span>
             )}
             <span className="flex items-center gap-1 text-label-sm opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{ color: '#9da5be' }}>
+              style={{ color: 'var(--on-surface-variant)' }}>
               <Eye className="w-3 h-3" />Görüntüle
             </span>
           </div>
           {isCopied && (
-            <span className="flex items-center gap-1 text-label-sm font-medium animate-fade-in" style={{ color: '#16a34a' }}>
+            <span className="flex items-center gap-1 text-label-sm font-medium animate-fade-in" style={{ color: 'var(--on-success-container)' }}>
               <Check className="w-3.5 h-3.5" />Kopyalandı!
             </span>
           )}
@@ -640,16 +641,16 @@ function ResponseCard({
 
         {confirmDelete && (
           <div className="mt-3 flex items-center gap-2 px-3 py-2.5 rounded-btn"
-            style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.15)' }}
+            style={{ background: 'var(--error-row)', border: '1px solid var(--error-border)' }}
             onClick={e => e.stopPropagation()}>
-            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#dc2626' }} />
-            <p className="text-label-sm flex-1" style={{ color: '#dc2626' }}>Silinsin mi?</p>
+            <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--error-strong)' }} />
+            <p className="text-label-sm flex-1" style={{ color: 'var(--error-strong)' }}>Silinsin mi?</p>
             <button onClick={e => { e.stopPropagation(); onDelete() }}
               className="text-label-sm font-semibold px-2 py-1 rounded"
-              style={{ background: 'rgba(239,68,68,0.1)', color: '#dc2626' }}>Sil</button>
+              style={{ background: 'var(--error-row)', color: 'var(--error-strong)' }}>Sil</button>
             <button onClick={e => { e.stopPropagation(); setConfirmDelete(false) }}
               className="text-label-sm px-2 py-1 rounded"
-              style={{ color: '#6b7388' }}>İptal</button>
+              style={{ color: 'var(--on-surface-variant)' }}>İptal</button>
           </div>
         )}
       </div>
@@ -678,34 +679,34 @@ function DetailModal({ r, catMeta, yonetici, isCopied, isPinned, useCount, onClo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6"
-      style={{ background: 'rgba(0,6,30,0.4)', backdropFilter: 'blur(6px)' }}
+      style={{ background: 'color-mix(in srgb, var(--on-surface) 32%, transparent)', backdropFilter: 'blur(6px)' }}
       onClick={onClose}>
       <div
         className="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-xl overflow-hidden animate-slide-up"
-        style={{ background: '#ffffff', boxShadow: '0 24px 64px rgba(0,6,30,0.18)', borderTop: `4px solid ${color}` }}
+        style={{ background: 'var(--surface-card)', boxShadow: 'none', borderTop: `4px solid ${color}` }}
         onClick={e => e.stopPropagation()}
       >
-        <div className="px-6 py-5 flex-shrink-0" style={{ borderBottom: '1px solid rgba(0,6,30,0.08)' }}>
+        <div className="px-6 py-5 flex-shrink-0" style={{ borderBottom: '1px solid var(--border-card)' }}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-label-sm px-2 py-0.5 rounded font-medium"
-                  style={{ background: `${color}15`, color }}>{r.category}</span>
+                  style={{ background: `${color}15`, color: metinRengi(color) }}>{r.category}</span>
                 {isPinned && (
-                  <span className="flex items-center gap-1 text-label-sm" style={{ color: '#f59e0b' }}>
-                    <Star className="w-3 h-3" style={{ fill: '#f59e0b' }} />Sabitlenmiş
+                  <span className="flex items-center gap-1 text-label-sm" style={{ color: 'var(--warning)' }}>
+                    <Star className="w-3 h-3" style={{ fill: 'var(--warning)' }} />Sabitlenmiş
                   </span>
                 )}
                 {useCount > 0 && (
-                  <span className="flex items-center gap-1 text-label-sm" style={{ color: '#9da5be' }}>
+                  <span className="flex items-center gap-1 text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
                     <Hash className="w-3 h-3" />{useCount} kez kullanıldı
                   </span>
                 )}
               </div>
-              <h2 className="text-title-lg font-semibold leading-snug" style={{ color: '#1a1d2e' }}>{r.title}</h2>
+              <h2 className="text-title-lg font-semibold leading-snug" style={{ color: 'var(--on-surface)' }}>{r.title}</h2>
             </div>
             <button onClick={onClose} className="p-2 rounded-btn transition-colors flex-shrink-0 hover:opacity-70"
-              style={{ color: '#9da5be', background: 'rgba(0,6,30,0.05)' }}>
+              style={{ color: 'var(--on-surface-variant)', background: 'var(--surface-container)' }}>
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -713,41 +714,41 @@ function DetailModal({ r, catMeta, yonetici, isCopied, isPinned, useCount, onClo
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
           <p className="text-body-md whitespace-pre-wrap leading-relaxed select-text"
-            style={{ color: '#3d4257', lineHeight: '1.8' }}>
+            style={{ color: 'var(--on-surface-variant)', lineHeight: '1.8' }}>
             {r.content}
           </p>
         </div>
 
         <div className="px-6 py-4 flex-shrink-0 flex items-center justify-between flex-wrap gap-3"
-          style={{ borderTop: '1px solid rgba(0,6,30,0.08)', background: '#f8f9fc' }}>
+          style={{ borderTop: '1px solid var(--border-card)', background: 'var(--surface-container-low)' }}>
           <div className="flex items-center gap-2 flex-wrap">
             {yonetici && <>
             <button onClick={onPin}
               className="flex items-center gap-1.5 px-3 py-2 rounded-btn text-body-sm transition-colors"
-              style={isPinned ? { background: 'rgba(245,158,11,0.1)', color: '#d97706' } : { background: 'rgba(0,6,30,0.05)', color: '#6b7388' }}>
-              <Star className="w-3.5 h-3.5" style={isPinned ? { fill: '#d97706' } : {}} />
+              style={isPinned ? { background: 'var(--warning-container)', color: 'var(--warning)' } : { background: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
+              <Star className="w-3.5 h-3.5" style={isPinned ? { fill: 'var(--warning)' } : {}} />
               {isPinned ? 'Sabitleme kaldır' : 'Sabitle'}
             </button>
             <button onClick={onEdit}
               className="flex items-center gap-1.5 px-3 py-2 rounded-btn text-body-sm transition-colors"
-              style={{ background: 'rgba(0,6,30,0.05)', color: '#6b7388' }}>
+              style={{ background: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
               <Pencil className="w-3.5 h-3.5" />Düzenle
             </button>
             {!confirmDelete ? (
               <button onClick={() => setConfirmDelete(true)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-btn text-body-sm"
-                style={{ background: 'rgba(0,6,30,0.05)', color: '#9da5be' }}>
+                style={{ background: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
                 <Trash2 className="w-3.5 h-3.5" />Sil
               </button>
             ) : (
               <div className="flex items-center gap-2">
                 <button onClick={onDelete}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-btn text-body-sm"
-                  style={{ background: 'rgba(239,68,68,0.1)', color: '#dc2626' }}>
+                  style={{ background: 'var(--error-row)', color: 'var(--error-strong)' }}>
                   <AlertTriangle className="w-3.5 h-3.5" />Evet, sil
                 </button>
                 <button onClick={() => setConfirmDelete(false)} className="px-3 py-2 rounded-btn text-body-sm"
-                  style={{ color: '#6b7388' }}>İptal</button>
+                  style={{ color: 'var(--on-surface-variant)' }}>İptal</button>
               </div>
             )}
             </>}
@@ -755,8 +756,8 @@ function DetailModal({ r, catMeta, yonetici, isCopied, isPinned, useCount, onClo
           <button onClick={onCopy}
             className="flex items-center gap-2 px-6 py-2.5 rounded-btn font-semibold text-body-md transition-all"
             style={isCopied
-              ? { background: 'rgba(22,163,74,0.1)', color: '#16a34a' }
-              : { background: 'linear-gradient(135deg, #4d8eff 0%, #2563eb 100%)', color: '#ffffff', boxShadow: '0 3px 10px rgba(37,99,235,0.3)' }}>
+              ? { background: 'var(--success-container)', color: 'var(--on-success-container)' }
+              : { background: 'var(--primary)', color: 'var(--on-primary)', boxShadow: 'none' }}>
             {isCopied ? <><Check className="w-4 h-4" />Kopyalandı!</> : <><Copy className="w-4 h-4" />Kopyala</>}
           </button>
         </div>
@@ -787,44 +788,44 @@ function ResponseModal({ mode, initialData, categories, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6"
-      style={{ background: 'rgba(0,6,30,0.4)', backdropFilter: 'blur(6px)' }}
+      style={{ background: 'color-mix(in srgb, var(--on-surface) 32%, transparent)', backdropFilter: 'blur(6px)' }}
       onClick={onClose}>
       <div className="w-full max-w-lg rounded-xl overflow-hidden animate-slide-up"
-        style={{ background: '#ffffff', boxShadow: '0 24px 64px rgba(0,6,30,0.18)' }}
+        style={{ background: 'var(--surface-card)', boxShadow: 'none' }}
         onClick={e => e.stopPropagation()}>
 
         <div className="px-6 py-4 flex items-center justify-between"
-          style={{ borderBottom: '1px solid rgba(0,6,30,0.08)' }}>
-          <h2 className="text-title-md font-semibold" style={{ color: '#1a1d2e' }}>
+          style={{ borderBottom: '1px solid var(--border-card)' }}>
+          <h2 className="text-title-md font-semibold" style={{ color: 'var(--on-surface)' }}>
             {mode === 'add' ? 'Yeni Yanıt Ekle' : 'Yanıtı Düzenle'}
           </h2>
-          <button onClick={onClose} className="p-1.5 rounded hover:opacity-70" style={{ color: '#9da5be' }}>
+          <button onClick={onClose} className="p-1.5 rounded hover:opacity-70" style={{ color: 'var(--on-surface-variant)' }}>
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="px-6 py-5 flex flex-col gap-4">
           <div>
-            <label className="text-label-sm font-medium block mb-1.5" style={{ color: '#6b7388' }}>Başlık</label>
+            <label className="text-label-sm font-medium block mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>Başlık</label>
             <input type="text" value={title} onChange={e => setTitle(e.target.value)}
               className="input-field" placeholder="Yanıt başlığı…" maxLength={120} />
           </div>
           <div>
-            <label className="text-label-sm font-medium block mb-1.5" style={{ color: '#6b7388' }}>Kategori</label>
+            <label className="text-label-sm font-medium block mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>Kategori</label>
             <select value={category} onChange={e => setCategory(e.target.value)}
               className="input-field" style={{ cursor: 'pointer' }}>
               {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
           </div>
           <div>
-            <label className="text-label-sm font-medium block mb-1.5" style={{ color: '#6b7388' }}>İçerik</label>
+            <label className="text-label-sm font-medium block mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>İçerik</label>
             <textarea value={content} onChange={e => setContent(e.target.value)}
               className="textarea-field" placeholder="Hazır yanıt metni…" style={{ minHeight: 140 }} />
           </div>
         </div>
 
         <div className="px-6 py-4 flex items-center justify-end gap-3"
-          style={{ borderTop: '1px solid rgba(0,6,30,0.08)', background: '#f8f9fc' }}>
+          style={{ borderTop: '1px solid var(--border-card)', background: 'var(--surface-container-low)' }}>
           <button onClick={onClose} className="btn-ghost">İptal</button>
           <button onClick={handleSubmit} disabled={!canSave} className="btn-primary flex items-center gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

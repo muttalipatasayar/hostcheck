@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Printer, Copy, Check, X, FileText } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { saydam } from '../lib/renk'
+import { useHotkeys } from '../hooks/useHotkeys'
 
 // Müşteriye gidecek çıktı.
 //
@@ -17,7 +19,7 @@ const DURUM_METIN = {
   info:    'Bilgi',
 }
 const DURUM_ISARET = { healthy: '●', warning: '■', error: '▲', info: '·' }
-const DURUM_RENK = { healthy: '#0CCE6B', warning: '#FFA400', error: '#FF4E42', info: '#6b7388' }
+const DURUM_RENK = { healthy: 'var(--on-success-container)', warning: 'var(--warning)', error: 'var(--error-strong)', info: 'var(--on-surface-variant)' }
 
 // Teknik bulguyu müşterinin anlayacağı cümleye çevirir. Teknisyenin ekranında
 // gördüğü metin ile müşteriye giden metin BİLEREK farklı: "NS kayıtları
@@ -91,6 +93,9 @@ function musteriMetni(veri) {
 
 export default function MusteriRaporu({ veri, hiz, onKapat }) {
   const [kopyalandi, setKopyalandi] = useState(false)
+  // Esc kapatır — paneldeki diğer katmanlar (palet, araç menüsü, Hazır Yanıtlar
+  // modalı) gibi. Hotkey yığınının tepesinde olduğu için Esc alttakine düşmez.
+  useHotkeys({ escape: () => onKapat?.() })
   if (!veri) return null
 
   const tarih = new Date().toLocaleString('tr-TR')
@@ -109,20 +114,20 @@ export default function MusteriRaporu({ veri, hiz, onKapat }) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto rapor-katman"
-         style={{ background: 'rgba(0,6,30,0.45)' }}>
+         style={{ background: 'color-mix(in srgb, var(--on-surface) 32%, transparent)' }}>
       <div className="min-h-full flex items-start justify-center p-4 sm:p-8">
-        <div className="w-full rapor-sayfa" style={{ maxWidth: 860, background: '#ffffff', borderRadius: 12 }}>
+        <div className="w-full rapor-sayfa" style={{ maxWidth: 860, background: 'var(--surface-card)', borderRadius: 12 }}>
 
           {/* Araç çubuğu — yazdırmada gizlenir */}
           <div className="flex items-center justify-between px-6 py-3 yazdirma-gizle"
-               style={{ borderBottom: '1px solid rgba(0,6,30,0.08)' }}>
+               style={{ borderBottom: '1px solid var(--border-card)' }}>
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4" style={{ color: '#3b7eff' }} />
-              <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>Müşteri Raporu</p>
+              <FileText className="w-4 h-4" style={{ color: 'var(--primary)' }} />
+              <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>Müşteri Raporu</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={kopyala} className="btn-ghost text-label-md">
-                {kopyalandi ? <><Check className="w-3.5 h-3.5" style={{ color: '#0CCE6B' }} /> Kopyalandı</>
+                {kopyalandi ? <><Check className="w-3.5 h-3.5" style={{ color: 'var(--on-success-container)' }} /> Kopyalandı</>
                             : <><Copy className="w-3.5 h-3.5" /> Müşteri metnini kopyala</>}
               </button>
               <button onClick={() => window.print()} className="btn-primary text-label-md py-1.5 px-3">
@@ -137,23 +142,23 @@ export default function MusteriRaporu({ veri, hiz, onKapat }) {
           {/* Rapor gövdesi */}
           <div className="px-8 py-7">
             <div className="flex items-start justify-between gap-4 mb-6"
-                 style={{ borderBottom: '2px solid #1a1d2e', paddingBottom: 14 }}>
+                 style={{ borderBottom: '2px solid var(--outline)', paddingBottom: 14 }}>
               <div>
-                <h1 className="font-semibold" style={{ fontSize: 22, color: '#1a1d2e', letterSpacing: '-0.01em' }}>
+                <h1 className="font-semibold" style={{ fontSize: 22, color: 'var(--on-surface)', letterSpacing: '-0.01em' }}>
                   Teknik Kontrol Raporu
                 </h1>
-                <p className="text-body-sm font-mono mt-1" style={{ color: '#3b7eff' }}>{veri.domain}</p>
+                <p className="text-body-sm font-mono mt-1" style={{ color: 'var(--primary)' }}>{veri.domain}</p>
               </div>
               <div className="text-right">
-                <p className="text-label-md" style={{ color: '#6b7388' }}>{tarih}</p>
-                <p className="text-label-sm mt-0.5" style={{ color: '#9da5be' }}>HostCheck Destek Paneli</p>
+                <p className="text-label-md" style={{ color: 'var(--on-surface-variant)' }}>{tarih}</p>
+                <p className="text-label-sm mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>HostCheck Destek Paneli</p>
               </div>
             </div>
 
             <div className="mb-6 px-4 py-3 rounded-card"
-                 style={{ background: `${DURUM_RENK[veri.genel_durum]}12`,
+                 style={{ background: saydam(DURUM_RENK[veri.genel_durum], 7),
                           borderLeft: `3px solid ${DURUM_RENK[veri.genel_durum]}` }}>
-              <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>
+              <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>
                 <span style={{ color: DURUM_RENK[veri.genel_durum] }}>
                   {DURUM_ISARET[veri.genel_durum]}
                 </span>{' '}
@@ -163,38 +168,38 @@ export default function MusteriRaporu({ veri, hiz, onKapat }) {
 
             <table className="w-full" style={{ borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid rgba(0,6,30,0.12)' }}>
+                <tr style={{ borderBottom: '1px solid var(--border-card)' }}>
                   <th className="text-left text-label-sm font-medium uppercase tracking-wider py-2"
-                      style={{ color: '#9da5be' }}>Kontrol</th>
+                      style={{ color: 'var(--on-surface-variant)' }}>Kontrol</th>
                   <th className="text-left text-label-sm font-medium uppercase tracking-wider py-2"
-                      style={{ color: '#9da5be' }}>Durum</th>
+                      style={{ color: 'var(--on-surface-variant)' }}>Durum</th>
                   <th className="text-left text-label-sm font-medium uppercase tracking-wider py-2"
-                      style={{ color: '#9da5be' }}>Bulgu</th>
+                      style={{ color: 'var(--on-surface-variant)' }}>Bulgu</th>
                 </tr>
               </thead>
               <tbody>
                 {veri.kartlar.map(k => (
-                  <tr key={k.id} style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
-                    <td className="py-2.5 text-body-sm font-medium" style={{ color: '#1a1d2e', width: 150 }}>
+                  <tr key={k.id} style={{ borderBottom: '1px solid var(--border-card)' }}>
+                    <td className="py-2.5 text-body-sm font-medium" style={{ color: 'var(--on-surface)', width: 150 }}>
                       {k.baslik}
                     </td>
                     <td className="py-2.5 text-body-sm" style={{ width: 140 }}>
                       <span style={{ color: DURUM_RENK[k.durum] }}>{DURUM_ISARET[k.durum]}</span>{' '}
                       <span style={{ color: DURUM_RENK[k.durum] }}>{DURUM_METIN[k.durum]}</span>
                     </td>
-                    <td className="py-2.5 text-body-sm" style={{ color: '#4a5068' }}>
-                      {k.deger}{k.detay ? <span style={{ color: '#6b7388' }}> — {k.detay}</span> : null}
+                    <td className="py-2.5 text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
+                      {k.deger}{k.detay ? <span style={{ color: 'var(--on-surface-variant)' }}> — {k.detay}</span> : null}
                     </td>
                   </tr>
                 ))}
                 {hiz && (
-                  <tr style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
-                    <td className="py-2.5 text-body-sm font-medium" style={{ color: '#1a1d2e' }}>Site Hızı</td>
+                  <tr style={{ borderBottom: '1px solid var(--border-card)' }}>
+                    <td className="py-2.5 text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>Site Hızı</td>
                     <td className="py-2.5 text-body-sm">
                       <span style={{ color: DURUM_RENK[hiz.durum] }}>{DURUM_ISARET[hiz.durum]}</span>{' '}
                       <span style={{ color: DURUM_RENK[hiz.durum] }}>{DURUM_METIN[hiz.durum]}</span>
                     </td>
-                    <td className="py-2.5 text-body-sm" style={{ color: '#4a5068' }}>
+                    <td className="py-2.5 text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
                       Mobil skor {hiz.skor}/100
                     </td>
                   </tr>
@@ -203,18 +208,18 @@ export default function MusteriRaporu({ veri, hiz, onKapat }) {
             </table>
 
             {veri.alt_alan_mi && (
-              <p className="text-label-sm mt-4" style={{ color: '#9da5be' }}>
+              <p className="text-label-sm mt-4" style={{ color: 'var(--on-surface-variant)' }}>
                 Not: Kayıt bilgileri ve e-posta politikası <strong>{veri.kayit_alan_adi}</strong> üzerinden;
                 sertifika ve erişim kontrolleri <strong>{veri.domain}</strong> üzerinden yapılmıştır.
               </p>
             )}
 
             {/* Müşteriye gidecek metin — yazdırmada da görünür */}
-            <div className="mt-7 pt-5" style={{ borderTop: '1px solid rgba(0,6,30,0.12)' }}>
+            <div className="mt-7 pt-5" style={{ borderTop: '1px solid var(--border-card)' }}>
               <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5"
-                 style={{ color: '#9da5be' }}>Müşteriye Gönderilecek Metin</p>
+                 style={{ color: 'var(--on-surface-variant)' }}>Müşteriye Gönderilecek Metin</p>
               <pre className="text-body-sm whitespace-pre-wrap"
-                   style={{ color: '#4a5068', lineHeight: 1.7, fontFamily: 'inherit', margin: 0 }}>
+                   style={{ color: 'var(--on-surface-variant)', lineHeight: 1.7, fontFamily: 'inherit', margin: 0 }}>
 {metin}
               </pre>
             </div>

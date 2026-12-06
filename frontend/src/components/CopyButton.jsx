@@ -14,7 +14,7 @@ export default function CopyButton({ text, label = 'Kopyala' }) {
   }
   return (
     <button onClick={copy} className="btn-ghost text-label-md py-1 px-2 flex items-center gap-1.5">
-      {copied ? <><Check className="w-3.5 h-3.5" style={{ color: '#4a6cf7' }} />Kopyalandı</>
+      {copied ? <><Check className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />Kopyalandı</>
                : <><Copy className="w-3.5 h-3.5" />{label}</>}
     </button>
   )

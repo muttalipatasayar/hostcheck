@@ -46,20 +46,20 @@ function ActionDialog({ title, label, initial = '', placeholder, confirmLabel, d
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6"
-      style={{ background: 'rgba(0,6,30,0.35)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
+      style={{ background: 'color-mix(in srgb, var(--on-surface) 32%, transparent)', backdropFilter: 'blur(4px)' }} onClick={onClose}>
       <div className="w-full max-w-sm rounded-xl p-5 animate-slide-up"
-        style={{ background: '#ffffff', boxShadow: '0 24px 64px rgba(0,6,30,0.18)' }}
+        style={{ background: 'var(--surface-card)', boxShadow: 'none' }}
         onClick={e => e.stopPropagation()}>
-        <p className="text-body-md font-semibold mb-3" style={{ color: '#1a1d2e' }}>{title}</p>
+        <p className="text-body-md font-semibold mb-3" style={{ color: 'var(--on-surface)' }}>{title}</p>
         {message && (
-          <p className="text-body-sm mb-3 flex items-start gap-2" style={{ color: '#6b7388' }}>
-            {danger && <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: '#ffb4ab' }} />}
+          <p className="text-body-sm mb-3 flex items-start gap-2" style={{ color: 'var(--on-surface-variant)' }}>
+            {danger && <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: 'var(--error-strong)' }} />}
             {message}
           </p>
         )}
         {label != null && (
           <>
-            <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>{label}</label>
+            <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>{label}</label>
             <input
               ref={inputRef}
               type="text"
@@ -72,15 +72,15 @@ function ActionDialog({ title, label, initial = '', placeholder, confirmLabel, d
           </>
         )}
         <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="px-3 py-2 rounded-btn text-body-sm" style={{ color: '#6b7388' }}>
+          <button onClick={onClose} className="px-3 py-2 rounded-btn text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
             İptal
           </button>
           <button
             onClick={confirm}
             className="px-4 py-2 rounded-btn text-body-sm font-medium"
             style={danger
-              ? { background: 'rgba(239,68,68,0.1)', color: '#dc2626' }
-              : { background: '#3b7eff', color: '#002e6a' }}
+              ? { background: 'var(--error-row)', color: 'var(--error-strong)' }
+              : { background: 'var(--primary)', color: 'var(--on-primary)' }}
           >
             {confirmLabel}
           </button>
@@ -233,8 +233,8 @@ export default function FTPManager() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       <ConnectionHeader
-        icon={<FolderOpen className="w-4 h-4" style={{ color: '#f5c04a' }} />}
-        iconBg="linear-gradient(135deg, rgba(245,192,74,0.2) 0%, rgba(245,158,11,0.12) 100%)"
+        icon={<FolderOpen className="w-4 h-4" style={{ color: 'var(--warning)' }} />}
+        iconBg="var(--secondary-container)"
         title="FTP Dosyaları"
         subtitle={connected
           ? `${ftp.session.server} — FTP oturumu aktif`
@@ -246,20 +246,20 @@ export default function FTPManager() {
       {/* ── Bağlantı formu ─────────────────────────────────────────────────── */}
       {!connected && (
         <div className="px-8 pb-5 flex-shrink-0 overflow-y-auto">
-          <div className="rounded-card p-5" style={{ background: '#ffffff' }}>
+          <div className="rounded-card p-5" style={{ background: 'var(--surface-card)' }}>
             <div className="flex items-center justify-between mb-4">
-              <p className="text-label-sm font-medium" style={{ color: '#6b7388' }}>
+              <p className="text-label-sm font-medium" style={{ color: 'var(--on-surface-variant)' }}>
                 BAĞLANTI BİLGİLERİ
               </p>
               <span className="text-label-sm px-2 py-0.5 rounded font-mono"
-                style={{ background: 'rgba(59,127,255,0.08)', color: '#3b7eff' }}>
+                style={{ background: 'var(--secondary-container)', color: 'var(--primary)' }}>
                 FTP
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-3">
               <div className="col-span-2">
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>
                   Sunucu (Host / IP)
                 </label>
                 <input type="text" className="input-field w-full"
@@ -269,7 +269,7 @@ export default function FTPManager() {
                   onKeyDown={e => e.key === 'Enter' && connect()} />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Port</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Port</label>
                 <input type="number" className="input-field w-full" placeholder={VARSAYILAN_PORT}
                   value={form.port}
                   onChange={e => setForm(f => ({ ...f, port: e.target.value }))}
@@ -278,7 +278,7 @@ export default function FTPManager() {
             </div>
 
             {portIpucu && (
-              <p className="text-label-sm mb-3 flex items-center gap-1.5" style={{ color: '#b45309' }}>
+              <p className="text-label-sm mb-3 flex items-center gap-1.5" style={{ color: 'var(--warning)' }}>
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
                 {portIpucu}
               </p>
@@ -286,7 +286,7 @@ export default function FTPManager() {
 
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Kullanıcı Adı</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Kullanıcı Adı</label>
                 <input type="text" className="input-field w-full" placeholder="root"
                   value={form.username}
                   onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
@@ -294,7 +294,7 @@ export default function FTPManager() {
                   autoComplete="off" spellCheck={false} />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Şifre</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Şifre</label>
                 <input type="password" className="input-field w-full" placeholder="••••••••"
                   value={form.password}
                   onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
@@ -308,7 +308,7 @@ export default function FTPManager() {
 
             {ftp.error && (
               <div className="rounded-btn px-4 py-2.5 mb-4 text-body-sm flex items-start gap-2"
-                style={{ background: 'rgba(255,180,171,0.08)', color: '#ffb4ab', border: '1px solid rgba(255,180,171,0.2)' }}>
+                style={{ background: 'var(--error-row)', color: 'var(--error-strong)', border: '1px solid var(--error-border)' }}>
                 <X className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 {ftp.error}
               </div>
@@ -324,7 +324,7 @@ export default function FTPManager() {
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Bağlanıyor…</>
                   : <><Plug className="w-4 h-4" /> Bağlan</>}
               </button>
-              <p className="text-label-sm flex items-center gap-1.5" style={{ color: '#9da5be' }}>
+              <p className="text-label-sm flex items-center gap-1.5" style={{ color: 'var(--on-surface-variant)' }}>
                 <ShieldAlert className="w-3.5 h-3.5 flex-shrink-0" />
                 FTP şifresizdir: kullanıcı adı, şifre ve dosyalar sunucuya açık metin iletilir.
               </p>
@@ -333,8 +333,8 @@ export default function FTPManager() {
 
           <SavedConnectionsList
             items={saved.items}
-            icon={<FolderOpen className="w-3.5 h-3.5" style={{ color: '#f5c04a' }} />}
-            iconBg="rgba(245,192,74,0.1)"
+            icon={<FolderOpen className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />}
+            iconBg="var(--warning-container)"
             subtitle={(c) => `FTP · port ${c.port}`}
             onSelect={(c) => setForm({ host: c.host, port: c.port, username: c.username, password: '' })}
             onRemove={saved.remove}
@@ -371,7 +371,7 @@ export default function FTPManager() {
           >
             {/* Araç çubuğu */}
             <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0"
-              style={{ background: '#ffffff', borderBottom: '1px solid rgba(0,6,30,0.08)' }}>
+              style={{ background: 'var(--surface-card)', borderBottom: '1px solid var(--border-card)' }}>
               <Breadcrumb path={ftp.cwd} onNavigate={(p) => ftp.list(p).catch(() => {})} />
               <div className="flex-1" />
               <ToolbarBtn title="Yenile" onClick={() => ftp.refresh().catch(() => {})}>
@@ -389,13 +389,13 @@ export default function FTPManager() {
                   onClick={toggleBookmark}
                   onContextMenu={(e) => { e.preventDefault(); setBookmarksOpen(v => !v) }}
                 >
-                  <Star className="w-3.5 h-3.5" style={isBookmarked ? { fill: '#f5c04a', color: '#f5c04a' } : {}} />
+                  <Star className="w-3.5 h-3.5" style={isBookmarked ? { fill: 'var(--warning)', color: 'var(--warning)' } : {}} />
                 </ToolbarBtn>
               </div>
               {bookmarks.length > 0 && (
                 <select
                   className="text-label-sm rounded-btn px-2 py-1 outline-none font-mono"
-                  style={{ background: '#f0f2f7', color: '#6b7388', border: '1px solid rgba(0,6,30,0.08)', maxWidth: 180 }}
+                  style={{ background: 'var(--surface)', color: 'var(--on-surface-variant)', border: '1px solid var(--border-card)', maxWidth: 180 }}
                   value=""
                   onChange={(e) => { if (e.target.value) ftp.list(e.target.value).catch(() => {}) }}
                   title="Yer imleri"
@@ -416,7 +416,7 @@ export default function FTPManager() {
             {/* Hata bandı */}
             {ftp.error && connected && (
               <div className="px-4 py-2 text-body-sm flex-shrink-0 flex items-center gap-2"
-                style={{ background: 'rgba(255,180,171,0.08)', color: '#c14953' }}>
+                style={{ background: 'var(--error-row)', color: 'var(--error-strong)' }}>
                 <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                 {ftp.error}
               </div>
@@ -441,18 +441,18 @@ export default function FTPManager() {
 
             {/* Durum çubuğu */}
             <div className="flex items-center gap-3 px-4 py-1.5 flex-shrink-0"
-              style={{ background: '#f8f9fc', borderTop: '1px solid rgba(0,6,30,0.06)' }}>
-              <span className="text-label-sm" style={{ color: '#9da5be' }}>
+              style={{ background: 'var(--surface-container-low)', borderTop: '1px solid var(--border-card)' }}>
+              <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 {ftp.entries.length} öğe
               </span>
               {ftp.truncated && (
-                <span className="text-label-sm flex items-center gap-1" style={{ color: '#ffb786' }}>
+                <span className="text-label-sm flex items-center gap-1" style={{ color: 'var(--warning)' }}>
                   <AlertTriangle className="w-3 h-3" />
                   Liste kırpıldı — dizinde daha fazla girdi var
                 </span>
               )}
               <div className="flex-1" />
-              <span className="text-label-sm font-mono" style={{ color: '#9da5be' }}>
+              <span className="text-label-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>
                 FTP · {ftp.session.features.join(' · ') || 'temel'}
               </span>
             </div>
@@ -521,7 +521,7 @@ function ToolbarBtn({ title, onClick, onContextMenu, children }) {
       onContextMenu={onContextMenu}
       title={title}
       className="p-1.5 rounded-btn hover:bg-black/5 flex-shrink-0"
-      style={{ color: '#6b7388' }}
+      style={{ color: 'var(--on-surface-variant)' }}
     >
       {children}
     </button>

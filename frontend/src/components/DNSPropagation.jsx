@@ -9,10 +9,10 @@ import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
 
 const STATUS_CONFIG = {
-  healthy: { icon: CheckCircle2,  color: '#4a6cf7', dot: 'status-dot-healthy', label: 'Tutarlı' },
-  warning: { icon: AlertTriangle, color: '#ffb786', dot: 'status-dot-warning', label: 'Farklı' },
-  error:   { icon: XCircle,       color: '#ffb4ab', dot: 'status-dot-error',   label: 'Ulaşılamadı' },
-  info:    { icon: Info,          color: '#3b7eff', dot: 'status-dot-pending', label: 'Kayıt Yok' },
+  healthy: { icon: CheckCircle2,  color: 'var(--primary)', dot: 'status-dot-healthy', label: 'Tutarlı' },
+  warning: { icon: AlertTriangle, color: 'var(--warning)', dot: 'status-dot-warning', label: 'Farklı' },
+  error:   { icon: XCircle,       color: 'var(--error-strong)', dot: 'status-dot-error',   label: 'Ulaşılamadı' },
+  info:    { icon: Info,          color: 'var(--primary)', dot: 'status-dot-pending', label: 'Kayıt Yok' },
 }
 
 const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT']
@@ -57,15 +57,15 @@ export default function DNSPropagation() {
         <div className="flex items-center gap-3 mb-1">
           <div
             className="w-8 h-8 rounded-btn flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, rgba(173,198,255,0.2) 0%, rgba(77,142,255,0.15) 100%)' }}
+            style={{ background: 'var(--secondary-container)' }}
           >
-            <Radar className="w-4 h-4" style={{ color: '#3b7eff' }} />
+            <Radar className="w-4 h-4" style={{ color: 'var(--primary)' }} />
           </div>
-          <h1 className="text-headline-md font-semibold" style={{ color: '#1a1d2e', letterSpacing: '-0.01em' }}>
+          <h1 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)', letterSpacing: '-0.01em' }}>
             DNS Yayılma
           </h1>
         </div>
-        <p className="text-body-md" style={{ color: '#6b7388' }}>
+        <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
           Kaydın dünyadaki ve Türkiye'deki resolver'larda görünürlüğü — Türk Telekom ve Superonline dahil
         </p>
       </div>
@@ -84,7 +84,7 @@ export default function DNSPropagation() {
             }
           </button>
           {!target.trim() && (
-            <p className="text-body-sm" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna bir alan adı yazın.
             </p>
           )}
@@ -97,9 +97,9 @@ export default function DNSPropagation() {
               onClick={() => handleTypeSelect(t)}
               className="px-3 py-1.5 rounded text-label-md font-mono font-semibold transition-all"
               style={{
-                background: recordType === t ? 'rgba(59,127,255,0.12)' : 'rgba(0,6,30,0.03)',
-                color: recordType === t ? '#3b7eff' : '#6b7388',
-                border: recordType === t ? '1px solid rgba(59,127,255,0.25)' : '1px solid transparent',
+                background: recordType === t ? 'var(--primary-container)' : 'var(--surface-container-low)',
+                color: recordType === t ? 'var(--primary)' : 'var(--on-surface-variant)',
+                border: recordType === t ? '1px solid var(--outline-variant)' : '1px solid transparent',
               }}
             >
               {t}
@@ -111,13 +111,13 @@ export default function DNSPropagation() {
       <div className="px-8 pb-10 flex flex-col gap-4">
         {/* Yükleniyor */}
         {loading && (
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {[1, 2, 3, 4, 5].map(i => (
               <div key={i} className="flex items-center gap-4 px-5 py-3.5 animate-pulse"
-                style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
-                <div className="h-4 w-32 rounded" style={{ background: '#f2f4fa' }} />
-                <div className="h-3 flex-1 rounded" style={{ background: '#f0f2f8' }} />
-                <div className="h-3 w-16 rounded" style={{ background: '#f2f4fa' }} />
+                style={{ borderBottom: '1px solid var(--border-card)' }}>
+                <div className="h-4 w-32 rounded" style={{ background: 'var(--surface-container)' }} />
+                <div className="h-3 flex-1 rounded" style={{ background: 'var(--surface-container)' }} />
+                <div className="h-3 w-16 rounded" style={{ background: 'var(--surface-container)' }} />
               </div>
             ))}
           </div>
@@ -126,12 +126,12 @@ export default function DNSPropagation() {
         {result && !loading && (
           <>
             {/* Özet + yayılma yüzdesi */}
-            <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+            <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <span className={`status-dot ${overallCfg?.dot}`} />
-                  <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>
-                    {result.record_type} · <span className="font-mono" style={{ color: '#3b7eff' }}>{result.domain}</span>
+                  <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>
+                    {result.record_type} · <span className="font-mono" style={{ color: 'var(--primary)' }}>{result.domain}</span>
                   </p>
                 </div>
                 <span className="text-title-md font-semibold font-mono" style={{ color: overallCfg?.color }}>
@@ -139,60 +139,60 @@ export default function DNSPropagation() {
                 </span>
               </div>
               {/* Yayılma çubuğu */}
-              <div className="h-2 rounded-full overflow-hidden mb-3" style={{ background: 'rgba(0,6,30,0.06)' }}>
+              <div className="h-2 rounded-full overflow-hidden mb-3" style={{ background: 'var(--surface-container)' }}>
                 <div
                   className="h-full rounded-full transition-all"
                   style={{
                     width: `${result.propagated_pct}%`,
                     background: result.overall === 'healthy'
-                      ? 'linear-gradient(90deg,#4a6cf7,#3b7eff)'
-                      : 'linear-gradient(90deg,#ffb786,#f5a35c)',
+                      ? 'var(--primary)'
+                      : 'var(--warning)',
                   }}
                 />
               </div>
-              <p className="text-body-sm" style={{ color: '#4a5068' }}>{result.summary}</p>
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{result.summary}</p>
               {result.consensus.length > 0 && (
-                <p className="text-label-sm font-mono mt-2 break-all" style={{ color: '#6b7388' }}>
+                <p className="text-label-sm font-mono mt-2 break-all" style={{ color: 'var(--on-surface-variant)' }}>
                   Konsensüs: {result.consensus.join(' · ')}
                 </p>
               )}
             </div>
 
             {/* Resolver tablosu */}
-            <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+            <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
               {result.results.map((r, i) => {
                 const cfg = STATUS_CONFIG[r.status]
                 return (
                   <div key={i} className="flex items-start gap-4 px-5 py-3"
-                    style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
+                    style={{ borderBottom: '1px solid var(--border-card)' }}>
                     <span className={`status-dot ${cfg.dot} mt-1.5 flex-shrink-0`} />
                     <div className="flex-shrink-0" style={{ minWidth: 170 }}>
-                      <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>{r.name}</p>
-                      <p className="text-label-sm font-mono flex items-center gap-1" style={{ color: '#9da5be' }}>
+                      <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>{r.name}</p>
+                      <p className="text-label-sm font-mono flex items-center gap-1" style={{ color: 'var(--on-surface-variant)' }}>
                         <MapPin className="w-3 h-3" />{r.location} · {r.ip}
                       </p>
                     </div>
                     <div className="flex-1 min-w-0">
                       {r.records.length > 0 ? (
-                        <p className="text-body-sm font-mono break-all" style={{ color: '#1a1d2e' }}>
+                        <p className="text-body-sm font-mono break-all" style={{ color: 'var(--on-surface)' }}>
                           {r.records.join(' · ')}
                         </p>
                       ) : (
-                        <p className="text-body-sm" style={{ color: '#9da5be' }}>{r.detail || '—'}</p>
+                        <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{r.detail || '—'}</p>
                       )}
                       {r.records.length > 0 && r.detail && (
-                        <p className="text-label-sm mt-0.5" style={{ color: '#ffb786' }}>{r.detail}</p>
+                        <p className="text-label-sm mt-0.5" style={{ color: 'var(--warning)' }}>{r.detail}</p>
                       )}
                     </div>
                     <div className="flex-shrink-0 text-right">
                       <span className="text-label-sm font-medium" style={{ color: cfg.color }}>{cfg.label}</span>
                       {r.latency_ms != null && (
-                        <p className="text-label-sm font-mono flex items-center gap-1 justify-end" style={{ color: '#9da5be' }}>
+                        <p className="text-label-sm font-mono flex items-center gap-1 justify-end" style={{ color: 'var(--on-surface-variant)' }}>
                           <Clock className="w-3 h-3" />{r.latency_ms}ms
                         </p>
                       )}
                       {r.ttl != null && (
-                        <p className="text-label-sm font-mono" style={{ color: '#9da5be' }}>TTL {r.ttl}s</p>
+                        <p className="text-label-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>TTL {r.ttl}s</p>
                       )}
                     </div>
                   </div>
@@ -203,20 +203,20 @@ export default function DNSPropagation() {
             {/* Hata analizi (ERROR_DB) */}
             {result.error_analysis && (
               <div className="rounded-card px-5 py-4"
-                style={{ background: 'rgba(255,183,134,0.06)', border: '1px solid rgba(255,183,134,0.15)' }}>
-                <p className="text-label-sm font-semibold mb-2" style={{ color: '#ffb786' }}>
+                style={{ background: 'var(--warning-container)', border: '1px solid var(--warning)' }}>
+                <p className="text-label-sm font-semibold mb-2" style={{ color: 'var(--warning)' }}>
                   {result.error_analysis.title}
                 </p>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Olası nedenler:</p>
-                <ul className="text-body-sm mb-3 pl-4 list-disc" style={{ color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Olası nedenler:</p>
+                <ul className="text-body-sm mb-3 pl-4 list-disc" style={{ color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.causes.map((c, i) => <li key={i}>{c}</li>)}
                 </ul>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Teknisyen adımları:</p>
-                <ol className="text-body-sm mb-3 pl-4 list-decimal" style={{ color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Teknisyen adımları:</p>
+                <ol className="text-body-sm mb-3 pl-4 list-decimal" style={{ color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.tech_steps.map((s, i) => <li key={i}>{s}</li>)}
                 </ol>
-                <p className="text-label-sm font-medium mb-1" style={{ color: '#6b7388' }}>Müşteriye taslak yanıt:</p>
-                <p className="text-body-sm rounded-btn px-3 py-2" style={{ background: 'rgba(0,6,30,0.03)', color: '#4a5068' }}>
+                <p className="text-label-sm font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Müşteriye taslak yanıt:</p>
+                <p className="text-body-sm rounded-btn px-3 py-2" style={{ background: 'var(--surface-container-low)', color: 'var(--on-surface-variant)' }}>
                   {result.error_analysis.draft}
                 </p>
               </div>
@@ -228,11 +228,11 @@ export default function DNSPropagation() {
         {!result && !loading && (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-              style={{ background: 'rgba(59,127,255,0.05)' }}>
-              <Radar className="w-7 h-7 opacity-30" style={{ color: '#3b7eff' }} />
+              style={{ background: 'var(--secondary-container)' }}>
+              <Radar className="w-7 h-7 opacity-30" style={{ color: 'var(--primary)' }} />
             </div>
-            <p className="text-title-md font-medium mb-1" style={{ color: '#4a5068' }}>DNS Yayılma</p>
-            <p className="text-body-md text-center max-w-xs" style={{ color: '#6b7388' }}>
+            <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>DNS Yayılma</p>
+            <p className="text-body-md text-center max-w-xs" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna alan adı yazın — 13 resolver'da (TR dahil) görünürlüğü kontrol edilir
             </p>
           </div>

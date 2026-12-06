@@ -9,11 +9,12 @@ import {
 import toast from 'react-hot-toast'
 import axios from 'axios'
 import { apiHataMesaji } from '../lib/apiHata'
+import { saydam } from '../lib/renk'
 
 // PageSpeed'in kendi renk dili — teknisyen bu üç rengi zaten tanıyor.
 // Panelin genel paletinden bilerek ayrılıyor: skor bandı evrensel bir
 // gösterge, projeye özel renklerle değiştirmek tanınırlığı bozardı.
-const SKOR_RENK = { healthy: '#0CCE6B', warning: '#FFA400', error: '#FF4E42', info: '#6b7388' }
+const SKOR_RENK = { healthy: 'var(--on-success-container)', warning: 'var(--warning)', error: 'var(--error-strong)', info: 'var(--on-surface-variant)' }
 // Renge EK olarak şekil: renk körlüğü için PSI'nin kendi çözümü
 const SKOR_SEKIL = { healthy: '●', warning: '■', error: '▲', info: '·' }
 const SKOR_ETIKET = { healthy: 'İyi', warning: 'İyileştirilmeli', error: 'Kötü', info: 'Bilgi' }
@@ -65,11 +66,13 @@ function SkorGauge({ skor, durum, boyut = 128 }) {
     <div className="flex flex-col items-center gap-2">
       <div className="relative flex items-center justify-center" style={{ width: boyut, height: boyut }}>
         <svg width={boyut} height={boyut} style={{ transform: 'rotate(-90deg)' }}>
-          <circle cx={C} cy={C} r={R} fill={`${renk}14`} stroke="rgba(0,6,30,0.07)" strokeWidth={stroke} />
+          {/* Renkler style ile: SVG sunum öznitelikleri var(--token) çözmez */}
+          <circle cx={C} cy={C} r={R} strokeWidth={stroke}
+                  style={{ fill: saydam(renk, 8), stroke: 'var(--border-card)' }} />
           <circle
-            cx={C} cy={C} r={R} fill="none" stroke={renk} strokeWidth={stroke}
+            cx={C} cy={C} r={R} fill="none" strokeWidth={stroke}
             strokeLinecap="round" strokeDasharray={`${dolu} ${cevre}`}
-            style={{ transition: 'stroke-dasharray 0.8s cubic-bezier(0.4,0,0.2,1)' }}
+            style={{ stroke: renk, transition: 'stroke-dasharray 0.8s cubic-bezier(0.4,0,0.2,1)' }}
           />
         </svg>
         <div className="absolute flex flex-col items-center leading-none">
@@ -98,21 +101,21 @@ function MetrikKart({ ad, aciklama, deger, durum, esikler, birim = 'ms' }) {
   else oran = Math.min(99, 70 + ((deger - kotu) / kotu) * 30)
 
   return (
-    <div className="rounded-card px-4 py-3.5" style={{ background: '#ffffff' }}>
+    <div className="rounded-card px-4 py-3.5" style={{ background: 'var(--surface-card)' }}>
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="min-w-0">
-          <p className="text-label-md font-medium" style={{ color: '#4a5068' }}>{ad}</p>
-          <p className="text-label-sm mt-0.5" style={{ color: '#9da5be' }}>{aciklama}</p>
+          <p className="text-label-md font-medium" style={{ color: 'var(--on-surface-variant)' }}>{ad}</p>
+          <p className="text-label-sm mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>{aciklama}</p>
         </div>
         <span style={{ color: renk, fontSize: 10, lineHeight: '18px' }}>{SKOR_SEKIL[durum]}</span>
       </div>
       <p className="font-semibold font-mono mb-2.5" style={{ fontSize: 21, color: renk }}>
         {deger == null ? '—' : birim === 'ms' ? ms(deger) : deger.toFixed(3).replace('.', ',')}
       </p>
-      <div className="relative rounded-full overflow-hidden" style={{ height: 4, background: '#eef0f6' }}>
-        <div style={{ position: 'absolute', left: 0, width: '40%', height: '100%', background: 'rgba(12,206,107,0.35)' }} />
-        <div style={{ position: 'absolute', left: '40%', width: '30%', height: '100%', background: 'rgba(255,164,0,0.35)' }} />
-        <div style={{ position: 'absolute', left: '70%', width: '30%', height: '100%', background: 'rgba(255,78,66,0.35)' }} />
+      <div className="relative rounded-full overflow-hidden" style={{ height: 4, background: 'var(--surface-container)' }}>
+        <div style={{ position: 'absolute', left: 0, width: '40%', height: '100%', background: 'var(--success-container)' }} />
+        <div style={{ position: 'absolute', left: '40%', width: '30%', height: '100%', background: 'var(--warning-container)' }} />
+        <div style={{ position: 'absolute', left: '70%', width: '30%', height: '100%', background: 'var(--error-container)' }} />
         {oran != null && (
           <div style={{
             position: 'absolute', left: `${oran}%`, top: -2, width: 3, height: 8,
@@ -122,10 +125,10 @@ function MetrikKart({ ad, aciklama, deger, durum, esikler, birim = 'ms' }) {
         )}
       </div>
       <div className="flex justify-between mt-1">
-        <span className="text-label-sm" style={{ color: '#9da5be' }}>
+        <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
           {birim === 'ms' ? ms(iyi) : iyi}
         </span>
-        <span className="text-label-sm" style={{ color: '#9da5be' }}>
+        <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
           {birim === 'ms' ? ms(kotu) : kotu}
         </span>
       </div>
@@ -145,15 +148,15 @@ function FazDokumu({ medyan }) {
   const toplam = fazlar.reduce((a, f) => a + (f.deger || 0), 0) || 1
 
   return (
-    <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+    <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Server className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-          <p className="text-label-md font-medium" style={{ color: '#4a5068' }}>
+          <Server className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+          <p className="text-label-md font-medium" style={{ color: 'var(--on-surface-variant)' }}>
             Bağlantı fazları — sorun nerede?
           </p>
         </div>
-        <span className="text-label-sm font-mono" style={{ color: '#6b7388' }}>
+        <span className="text-label-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>
           {medyan.olcum_sayisi} ölçümün medyanı
         </span>
       </div>
@@ -170,16 +173,16 @@ function FazDokumu({ medyan }) {
           <div key={f.ad}>
             <div className="flex items-center gap-1.5">
               <span style={{ width: 8, height: 8, borderRadius: 2, background: f.renk }} />
-              <span className="text-label-sm" style={{ color: '#6b7388' }}>{f.ad}</span>
+              <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>{f.ad}</span>
             </div>
-            <p className="text-body-sm font-mono font-medium mt-0.5" style={{ color: '#1a1d2e' }}>
+            <p className="text-body-sm font-mono font-medium mt-0.5" style={{ color: 'var(--on-surface)' }}>
               {ms(f.deger)}
             </p>
           </div>
         ))}
       </div>
-      <p className="text-label-sm mt-3" style={{ color: '#9da5be' }}>
-        Gecikme <strong style={{ color: '#6b7388' }}>Sunucu</strong> fazındaysa yük uygulama/veritabanı
+      <p className="text-label-sm mt-3" style={{ color: 'var(--on-surface-variant)' }}>
+        Gecikme <strong style={{ color: 'var(--on-surface-variant)' }}>Sunucu</strong> fazındaysa yük uygulama/veritabanı
         tarafındadır; DNS veya TLS'teyse altyapı ayarıdır.
       </p>
     </div>
@@ -201,60 +204,60 @@ function OneriPaneli({ oneri }) {
   return (
     <div className="flex flex-col gap-3 mt-3">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="rounded-card overflow-hidden" style={{ background: '#f7f8fc' }}>
-          <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
-            <Info className="w-3.5 h-3.5" style={{ color: '#ffb786' }} />
-            <p className="text-label-md font-medium" style={{ color: '#ffb786' }}>Olası Nedenler</p>
+        <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-container-low)' }}>
+          <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border-card)' }}>
+            <Info className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--warning)' }}>Olası Nedenler</p>
           </div>
           <div className="px-4 py-3 flex flex-col gap-2">
             {oneri.causes.map((c, i) => (
               <div key={i} className="flex items-start gap-2">
-                <span className="text-label-sm font-mono mt-0.5 flex-shrink-0" style={{ color: '#9da5be' }}>
+                <span className="text-label-sm font-mono mt-0.5 flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }}>
                   {String(i + 1).padStart(2, '0')}
                 </span>
-                <p className="text-body-sm" style={{ color: '#4a5068' }}>{c}</p>
+                <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{c}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="rounded-card overflow-hidden" style={{ background: '#f7f8fc' }}>
-          <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
-            <Wrench className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-            <p className="text-label-md font-medium" style={{ color: '#3b7eff' }}>Sen Ne Yapacaksın</p>
+        <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-container-low)' }}>
+          <div className="flex items-center gap-2 px-4 py-2.5" style={{ borderBottom: '1px solid var(--border-card)' }}>
+            <Wrench className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--primary)' }}>Sen Ne Yapacaksın</p>
           </div>
           <div className="px-4 py-3 flex flex-col gap-2.5">
             {oneri.tech_steps.map((s, i) => (
               <div key={i} className="flex items-start gap-2.5">
                 <div className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5"
-                     style={{ background: 'rgba(59,127,255,0.09)' }}>
-                  <span className="text-label-sm font-medium" style={{ color: '#3b7eff' }}>{i + 1}</span>
+                     style={{ background: 'var(--secondary-container)' }}>
+                  <span className="text-label-sm font-medium" style={{ color: 'var(--primary)' }}>{i + 1}</span>
                 </div>
-                <p className="text-body-sm font-mono" style={{ color: '#4a5068', fontSize: '0.78rem' }}>{s}</p>
+                <p className="text-body-sm font-mono" style={{ color: 'var(--on-surface-variant)', fontSize: '0.78rem' }}>{s}</p>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="rounded-card overflow-hidden" style={{ background: '#f7f8fc' }}>
+      <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-container-low)' }}>
         <button onClick={() => setAcik(!acik)}
                 className="flex items-center justify-between w-full px-4 py-2.5 text-left"
-                style={{ borderBottom: acik ? '1px solid rgba(0,6,30,0.06)' : 'none' }}>
+                style={{ borderBottom: acik ? '1px solid var(--border-card)' : 'none' }}>
           <div className="flex items-center gap-2">
-            <User className="w-3.5 h-3.5" style={{ color: '#4a6cf7' }} />
-            <p className="text-label-md font-medium" style={{ color: '#4a6cf7' }}>
+            <User className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--primary)' }}>
               {oneri.customer_action ? 'Müşteri Yapacak — Rehber Metin' : 'Müşteriye Yanıt Taslağı'}
             </p>
           </div>
-          {acik ? <ChevronUp className="w-4 h-4" style={{ color: '#9da5be' }} />
-                : <ChevronDown className="w-4 h-4" style={{ color: '#9da5be' }} />}
+          {acik ? <ChevronUp className="w-4 h-4" style={{ color: 'var(--on-surface-variant)' }} />
+                : <ChevronDown className="w-4 h-4" style={{ color: 'var(--on-surface-variant)' }} />}
         </button>
         {acik && (
           <div className="px-4 pb-3.5 pt-3">
-            <p className="text-body-sm mb-3" style={{ color: '#4a5068', lineHeight: '1.7' }}>{oneri.draft}</p>
+            <p className="text-body-sm mb-3" style={{ color: 'var(--on-surface-variant)', lineHeight: '1.7' }}>{oneri.draft}</p>
             <button onClick={kopyala} className="btn-ghost text-label-md">
-              {kopyalandi ? <><Check className="w-3.5 h-3.5" style={{ color: '#4a6cf7' }} /> Kopyalandı</>
+              {kopyalandi ? <><Check className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} /> Kopyalandı</>
                           : <><Copy className="w-3.5 h-3.5" /> Kopyala</>}
             </button>
           </div>
@@ -272,7 +275,7 @@ function DenetimSatiri({ d }) {
   const acilabilir = (d.ogeler && d.ogeler.length > 0) || !!d.oneri
 
   return (
-    <div style={{ borderBottom: '1px solid rgba(0,6,30,0.05)' }}>
+    <div style={{ borderBottom: '1px solid var(--border-card)' }}>
       <button
         onClick={() => acilabilir && setAcik(!acik)}
         className="flex items-center gap-3 w-full px-5 py-3 text-left"
@@ -280,35 +283,35 @@ function DenetimSatiri({ d }) {
       >
         <span style={{ color: renk, fontSize: 10, width: 10 }}>{SKOR_SEKIL[d.durum]}</span>
         <Ikon className="w-4 h-4 flex-shrink-0" style={{ color: renk }} />
-        <span className="flex-1 text-body-sm font-medium min-w-0" style={{ color: '#1a1d2e' }}>
+        <span className="flex-1 text-body-sm font-medium min-w-0" style={{ color: 'var(--on-surface)' }}>
           {d.baslik}
         </span>
         {d.tasarruf_ms > 0 && (
           <span className="text-label-sm font-mono px-2 py-0.5 rounded flex-shrink-0"
-                style={{ background: 'rgba(255,164,0,0.12)', color: '#d97706' }}>
+                style={{ background: 'var(--warning-container)', color: 'var(--warning)' }}>
             −{ms(d.tasarruf_ms)}
           </span>
         )}
         <span className="text-label-md font-mono flex-shrink-0" style={{ color: renk }}>{d.deger}</span>
-        {acilabilir && (acik ? <ChevronUp className="w-3.5 h-3.5" style={{ color: '#9da5be' }} />
-                             : <ChevronDown className="w-3.5 h-3.5" style={{ color: '#9da5be' }} />)}
+        {acilabilir && (acik ? <ChevronUp className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} />
+                             : <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} />)}
       </button>
 
       {acik && (
         <div className="px-5 pb-4">
-          <p className="text-body-sm mb-3" style={{ color: '#6b7388', lineHeight: 1.6 }}>{d.detay}</p>
+          <p className="text-body-sm mb-3" style={{ color: 'var(--on-surface-variant)', lineHeight: 1.6 }}>{d.detay}</p>
 
           {d.ogeler && d.ogeler.length > 0 && (
-            <div className="rounded-card overflow-hidden" style={{ background: '#f7f8fc' }}>
+            <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-container-low)' }}>
               <div style={{ maxHeight: 260, overflowY: 'auto' }}>
                 <table className="w-full text-label-md">
                   <tbody>
                     {d.ogeler.map((o, i) => (
-                      <tr key={i} style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
+                      <tr key={i} style={{ borderBottom: '1px solid var(--border-card)' }}>
                         {Object.entries(o).filter(([k]) => k !== 'bayt').map(([k, v], j) => (
                           <td key={k} className={j === 0 ? 'px-3 py-1.5 font-mono' : 'px-3 py-1.5 text-right whitespace-nowrap'}
                               style={{
-                                color: j === 0 ? '#4a5068' : '#6b7388',
+                                color: j === 0 ? 'var(--on-surface-variant)' : 'var(--on-surface-variant)',
                                 maxWidth: j === 0 ? 420 : undefined,
                                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                               }}
@@ -340,15 +343,15 @@ function Selale({ kaynaklar }) {
   const gosterilen = hepsi ? kaynaklar : kaynaklar.slice(0, 25)
 
   return (
-    <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
-      <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
+    <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
+      <div className="flex items-center justify-between px-5 py-3" style={{ borderBottom: '1px solid var(--border-card)' }}>
         <div className="flex items-center gap-2">
-          <Clock className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-          <p className="text-label-md font-medium" style={{ color: '#4a5068' }}>
+          <Clock className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+          <p className="text-label-md font-medium" style={{ color: 'var(--on-surface-variant)' }}>
             Şelale — istek zaman çizelgesi
           </p>
         </div>
-        <span className="text-label-sm font-mono" style={{ color: '#9da5be' }}>
+        <span className="text-label-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>
           {kaynaklar.length} istek · {ms(bitis)}
         </span>
       </div>
@@ -360,10 +363,10 @@ function Selale({ kaynaklar }) {
             const gen = Math.max(0.4, ((k.sure || 0) / bitis) * 100)
             return (
               <div key={i} className="flex items-center gap-3 px-5 py-1"
-                   style={{ borderBottom: '1px solid rgba(0,6,30,0.03)' }}>
+                   style={{ borderBottom: '1px solid var(--border-card)' }}>
                 <span className="text-label-sm font-mono flex-shrink-0"
                       style={{
-                        width: 260, color: k.ucuncu_taraf ? '#a855f7' : '#6b7388',
+                        width: 260, color: k.ucuncu_taraf ? 'var(--primary-hover)' : 'var(--on-surface-variant)',
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}
                       title={k.url}>
@@ -376,7 +379,7 @@ function Selale({ kaynaklar }) {
                   }} title={`${k.tip} · başlangıç ${ms(k.baslangic)} · süre ${ms(k.sure)}`} />
                 </div>
                 <span className="text-label-sm font-mono flex-shrink-0 text-right"
-                      style={{ width: 62, color: '#9da5be' }}>
+                      style={{ width: 62, color: 'var(--on-surface-variant)' }}>
                   {bayt(k.tel_bayt)}
                 </span>
               </div>
@@ -391,16 +394,16 @@ function Selale({ kaynaklar }) {
         </button>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 px-5 py-2.5" style={{ borderTop: '1px solid rgba(0,6,30,0.05)' }}>
+      <div className="flex flex-wrap items-center gap-3 px-5 py-2.5" style={{ borderTop: '1px solid var(--border-card)' }}>
         {Object.entries({ script: 'Script', css: 'CSS', img: 'Görsel', font: 'Font', fetch: 'XHR/Fetch' }).map(([t, ad]) => (
           <div key={t} className="flex items-center gap-1.5">
             <span style={{ width: 8, height: 8, borderRadius: 2, background: tipRenk(t) }} />
-            <span className="text-label-sm" style={{ color: '#9da5be' }}>{ad}</span>
+            <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>{ad}</span>
           </div>
         ))}
         <div className="flex items-center gap-1.5">
-          <span style={{ width: 8, height: 8, borderRadius: 2, background: '#a855f7' }} />
-          <span className="text-label-sm" style={{ color: '#9da5be' }}>Mor ad = üçüncü taraf</span>
+          <span style={{ width: 8, height: 8, borderRadius: 2, background: 'var(--secondary-container)' }} />
+          <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>Mor ad = üçüncü taraf</span>
         </div>
       </div>
     </div>
@@ -421,34 +424,34 @@ function Karsilastirma({ karsilastirma, gecmis }) {
   const sparkY = (skor) => 42 - (Math.max(0, Math.min(100, skor)) / 100) * 36
 
   return (
-    <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+    <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
       <div className="flex items-center gap-2 mb-3">
-        <TrendingUp className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-        <p className="text-label-md font-medium" style={{ color: '#4a5068' }}>
+        <TrendingUp className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+        <p className="text-label-md font-medium" style={{ color: 'var(--on-surface-variant)' }}>
           Önceki ölçüme göre değişim
         </p>
       </div>
 
       {Object.keys(farklar).length === 0 ? (
-        <p className="text-body-sm" style={{ color: '#9da5be' }}>
+        <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
           Bu alan adı için ilk ölçüm — karşılaştırma bir sonraki çalıştırmada görünecek.
         </p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {Object.entries(etiketler).filter(([k]) => farklar[k]).map(([k, ad]) => {
             const f = farklar[k]
-            const renk = !f.degisti ? '#9da5be' : f.iyilesme ? '#0CCE6B' : '#FF4E42'
+            const renk = !f.degisti ? 'var(--on-surface-variant)' : f.iyilesme ? 'var(--on-success-container)' : 'var(--error-strong)'
             const Ok = !f.degisti ? Minus : f.iyilesme ? TrendingDown : TrendingUp
             return (
               <div key={k}>
-                <p className="text-label-sm" style={{ color: '#9da5be' }}>{ad}</p>
+                <p className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>{ad}</p>
                 <div className="flex items-center gap-1 mt-0.5">
                   <Ok className="w-3 h-3" style={{ color: renk }} />
                   <span className="text-body-sm font-mono font-medium" style={{ color: renk }}>
                     {f.yuzde > 0 ? '+' : ''}{f.yuzde.toFixed(1).replace('.', ',')}%
                   </span>
                 </div>
-                <p className="text-label-sm font-mono mt-0.5" style={{ color: '#6b7388' }}>
+                <p className="text-label-sm font-mono mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>
                   {k === 'cls' ? f.eski?.toFixed?.(3) : Math.round(f.eski)} → {k === 'cls' ? f.yeni?.toFixed?.(3) : Math.round(f.yeni)}
                 </p>
               </div>
@@ -459,7 +462,7 @@ function Karsilastirma({ karsilastirma, gecmis }) {
 
       {seri.length >= 2 && (
         <div className="mt-4">
-          <p className="text-label-sm mb-1.5" style={{ color: '#9da5be' }}>
+          <p className="text-label-sm mb-1.5" style={{ color: 'var(--on-surface-variant)' }}>
             Skor geçmişi ({seri.length} ölçüm)
           </p>
           {/* Sabit piksel genişliği: preserveAspectRatio="none" ile esnetmek
@@ -467,14 +470,14 @@ function Karsilastirma({ karsilastirma, gecmis }) {
           <div style={{ overflowX: 'auto' }}>
             <svg width={sparkW} height="48" viewBox={`0 0 ${sparkW} 48`}>
               <polyline
-                fill="none" stroke="#3b7eff" strokeWidth="2"
+                fill="none" strokeWidth="2" style={{ stroke: 'var(--primary)' }}
                 strokeLinejoin="round" strokeLinecap="round"
                 points={seri.map((k, i) => `${6 + i * ADIM},${sparkY(k.skor)}`).join(' ')}
               />
               {seri.map((k, i) => (
                 <circle key={i} cx={6 + i * ADIM} cy={sparkY(k.skor)} r="3.5"
-                        fill={SKOR_RENK[k.skor >= 90 ? 'healthy' : k.skor >= 50 ? 'warning' : 'error']}
-                        stroke="#ffffff" strokeWidth="1.5">
+                        strokeWidth="1.5"
+                        style={{ fill: SKOR_RENK[k.skor >= 90 ? 'healthy' : k.skor >= 50 ? 'warning' : 'error'], stroke: 'var(--surface-card)' }}>
                   <title>{`Skor ${k.skor} — ${k.zaman ? new Date(k.zaman).toLocaleString('tr-TR') : ''}`}</title>
                 </circle>
               ))}
@@ -490,9 +493,9 @@ function Karsilastirma({ karsilastirma, gecmis }) {
 function SahaVerisi({ crux }) {
   if (!crux || crux.veri_yok) {
     return (
-      <div className="rounded-card px-5 py-4 flex items-center gap-3" style={{ background: '#ffffff' }}>
-        <Globe className="w-4 h-4 flex-shrink-0" style={{ color: '#9da5be' }} />
-        <p className="text-body-sm" style={{ color: '#6b7388' }}>
+      <div className="rounded-card px-5 py-4 flex items-center gap-3" style={{ background: 'var(--surface-card)' }}>
+        <Globe className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }} />
+        <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
           Bu adres için Chrome kullanıcı deneyimi raporunda yeterli gerçek ziyaretçi verisi yok.
           Düşük trafikli sitelerde normaldir.
         </p>
@@ -509,16 +512,16 @@ function SahaVerisi({ crux }) {
   ].filter(k => k.deger != null)
 
   return (
-    <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+    <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Globe className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-          <p className="text-label-md font-medium" style={{ color: '#4a5068' }}>
+          <Globe className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+          <p className="text-label-md font-medium" style={{ color: 'var(--on-surface-variant)' }}>
             Gerçek kullanıcı verisi (CrUX, son 28 gün, 75. persentil)
           </p>
         </div>
         <span className="text-label-sm px-2 py-0.5 rounded"
-              style={{ background: 'rgba(59,127,255,0.09)', color: '#3b7eff' }}>
+              style={{ background: 'var(--secondary-container)', color: 'var(--primary)' }}>
           {crux.kapsam}
         </span>
       </div>
@@ -527,7 +530,7 @@ function SahaVerisi({ crux }) {
           const durum = k.deger <= k.esik[0] ? 'healthy' : k.deger <= k.esik[1] ? 'warning' : 'error'
           return (
             <div key={k.ad}>
-              <p className="text-label-sm" style={{ color: '#9da5be' }}>{k.ad}</p>
+              <p className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>{k.ad}</p>
               <p className="font-mono font-semibold" style={{ fontSize: 17, color: SKOR_RENK[durum] }}>
                 {k.birim === 'ms' ? ms(k.deger) : k.deger.toFixed(3).replace('.', ',')}
               </p>
@@ -536,7 +539,7 @@ function SahaVerisi({ crux }) {
         })}
       </div>
       {crux.kapsam === 'Origin geneli' && (
-        <p className="text-label-sm mt-3" style={{ color: '#9da5be' }}>
+        <p className="text-label-sm mt-3" style={{ color: 'var(--on-surface-variant)' }}>
           Bu sayfa için yeterli veri yoktu; site genelinin ortalaması gösteriliyor.
           Origin verisi ağırlıklı olarak anasayfayı yansıtır.
         </p>
@@ -557,45 +560,45 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
   return (
     <div className="flex flex-col gap-5">
       {/* Skor + ekran görüntüsü */}
-      <div className="rounded-card px-6 py-5 flex flex-col sm:flex-row items-center gap-6" style={{ background: '#ffffff' }}>
+      <div className="rounded-card px-6 py-5 flex flex-col sm:flex-row items-center gap-6" style={{ background: 'var(--surface-card)' }}>
         <SkorGauge skor={v.skor} durum={v.skor_durumu} />
         <div className="flex-1 min-w-0">
-          <p className="text-title-md font-semibold mb-1" style={{ color: '#1a1d2e' }}>
+          <p className="text-title-md font-semibold mb-1" style={{ color: 'var(--on-surface)' }}>
             Performans skoru
           </p>
-          <p className="text-body-sm mb-2" style={{ color: '#6b7388', lineHeight: 1.6 }}>
+          <p className="text-body-sm mb-2" style={{ color: 'var(--on-surface-variant)', lineHeight: 1.6 }}>
             {v.baslik && <span className="font-medium">{v.baslik} · </span>}
             {v.kaynak_sayisi} istek · {bayt(v.toplam_bayt)} · {v.dom_dugum_sayisi} DOM düğümü
           </p>
           {v.psi?.skor != null && (
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-label-md" style={{ color: '#6b7388' }}>Google PSI resmî skoru:</span>
+              <span className="text-label-md" style={{ color: 'var(--on-surface-variant)' }}>Google PSI resmî skoru:</span>
               <span className="font-mono font-semibold text-body-md"
                     style={{ color: SKOR_RENK[v.psi.skor >= 90 ? 'healthy' : v.psi.skor >= 50 ? 'warning' : 'error'] }}>
                 {v.psi.skor}
               </span>
-              <span className="text-label-sm" style={{ color: '#9da5be' }}>
+              <span className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 (Lighthouse {v.psi.lighthouse_surumu})
               </span>
             </div>
           )}
           {v.psi?.hata && (
-            <p className="text-label-md mb-2" style={{ color: '#ffb786' }}>Google katmanı: {v.psi.hata}</p>
+            <p className="text-label-md mb-2" style={{ color: 'var(--warning)' }}>Google katmanı: {v.psi.hata}</p>
           )}
-          <p className="text-label-sm" style={{ color: '#9da5be', lineHeight: 1.6 }}>
+          <p className="text-label-sm" style={{ color: 'var(--on-surface-variant)', lineHeight: 1.6 }}>
             {notlar?.speed_index} {notlar?.kisitlama}
           </p>
         </div>
         {v.ekran_goruntusu && (
           <img src={v.ekran_goruntusu} alt="Sayfa görünümü"
                className="rounded-btn flex-shrink-0"
-               style={{ width: 132, border: '1px solid rgba(0,6,30,0.1)' }} />
+               style={{ width: 132, border: '1px solid var(--border-card)' }} />
         )}
       </div>
 
       {/* Core Web Vitals */}
       <div>
-        <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: '#9da5be' }}>
+        <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: 'var(--on-surface-variant)' }}>
           Laboratuvar metrikleri
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -605,7 +608,7 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
           <MetrikKart ad="FCP" aciklama="İlk içerik boyaması" deger={m.fcp_ms} durum={md.fcp_ms} esikler={[1800, 3000]} />
           <MetrikKart ad="TTFB" aciklama="Sunucu yanıtı (gerçek ağ)" deger={m.ttfb_ms} durum={md.ttfb_ms} esikler={[800, 1800]} />
         </div>
-        <p className="text-label-sm mt-2" style={{ color: '#9da5be' }}>{notlar?.inp}</p>
+        <p className="text-label-sm mt-2" style={{ color: 'var(--on-surface-variant)' }}>{notlar?.inp}</p>
       </div>
 
       <FazDokumu medyan={baglanti?.medyan} />
@@ -617,10 +620,10 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
       {/* Fırsatlar */}
       {firsatlar.length > 0 && (
         <div>
-          <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: '#9da5be' }}>
+          <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: 'var(--on-surface-variant)' }}>
             Fırsatlar — tahmini kazanca göre sıralı
           </p>
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {firsatlar.map(d => <DenetimSatiri key={d.id} d={d} />)}
           </div>
         </div>
@@ -629,22 +632,22 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
       {/* PSI fırsatları (varsa) */}
       {v.psi?.firsatlar?.length > 0 && (
         <div>
-          <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: '#9da5be' }}>
+          <p className="text-label-sm font-medium uppercase tracking-wider mb-2.5" style={{ color: 'var(--on-surface-variant)' }}>
             Google Lighthouse bulguları
           </p>
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {v.psi.firsatlar.map(f => (
               <div key={f.id} className="flex items-center gap-3 px-5 py-2.5"
-                   style={{ borderBottom: '1px solid rgba(0,6,30,0.05)' }}>
+                   style={{ borderBottom: '1px solid var(--border-card)' }}>
                 <span style={{ color: SKOR_RENK[f.durum], fontSize: 10 }}>{SKOR_SEKIL[f.durum]}</span>
-                <span className="flex-1 text-body-sm min-w-0" style={{ color: '#1a1d2e' }}>{f.baslik}</span>
+                <span className="flex-1 text-body-sm min-w-0" style={{ color: 'var(--on-surface)' }}>{f.baslik}</span>
                 {f.tasarruf_ms > 0 && (
                   <span className="text-label-sm font-mono px-2 py-0.5 rounded"
-                        style={{ background: 'rgba(255,164,0,0.12)', color: '#d97706' }}>
+                        style={{ background: 'var(--warning-container)', color: 'var(--warning)' }}>
                     −{ms(f.tasarruf_ms)}
                   </span>
                 )}
-                <span className="text-label-md font-mono" style={{ color: '#6b7388' }}>{f.deger}</span>
+                <span className="text-label-md font-mono" style={{ color: 'var(--on-surface-variant)' }}>{f.deger}</span>
               </div>
             ))}
           </div>
@@ -657,14 +660,14 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
       <div>
         <button onClick={() => setTeshisAcik(!teshisAcik)}
                 className="flex items-center gap-2 mb-2.5">
-          <p className="text-label-sm font-medium uppercase tracking-wider" style={{ color: '#9da5be' }}>
+          <p className="text-label-sm font-medium uppercase tracking-wider" style={{ color: 'var(--on-surface-variant)' }}>
             Teşhisler ({teshisler.length})
           </p>
-          {teshisAcik ? <ChevronUp className="w-3.5 h-3.5" style={{ color: '#9da5be' }} />
-                      : <ChevronDown className="w-3.5 h-3.5" style={{ color: '#9da5be' }} />}
+          {teshisAcik ? <ChevronUp className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} />
+                      : <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} />}
         </button>
         {teshisAcik && (
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {teshisler.map(d => <DenetimSatiri key={d.id} d={d} />)}
           </div>
         )}
@@ -680,7 +683,7 @@ export default function SiteSpeed() {
   const [result, setResult] = useState(null)
   const [strateji, setStrateji] = useState('mobile')
   const [googleEtkin, setGoogleEtkin] = useState(false)
-  const { target, commitTarget } = useTarget()
+  const { target, commitTarget, peekPendingIntent, clearPendingIntent } = useTarget()
   const yoklamaRef = useRef(null)
 
   useEffect(() => {
@@ -691,14 +694,18 @@ export default function SiteSpeed() {
     return () => { if (yoklamaRef.current) clearInterval(yoklamaRef.current) }
   }, [])
 
-  const run = async (d) => {
+  // stratejiler: ['mobile'] | ['desktop'] | ikisi (verilmezse backend ikisini de ölçer)
+  const run = async (d, stratejiler) => {
     setLoading(true)
     setResult(null)
     setIlerleme({ ilerleme: 0, adim: 'Ölçüm sıraya alınıyor…' })
+    if (stratejiler?.length === 1) setStrateji(stratejiler[0])
 
     let isId
     try {
-      const res = await axios.post('/api/site-speed/run', { domain: d })
+      const govde = { domain: d }
+      if (stratejiler?.length) govde.stratejiler = stratejiler
+      const res = await axios.post('/api/site-speed/run', govde)
       isId = res.data.is_id
     } catch (err) {
       setLoading(false)
@@ -716,6 +723,10 @@ export default function SiteSpeed() {
           clearInterval(yoklamaRef.current)
           yoklamaRef.current = null
           setResult(data.sonuc)
+          // Yalnız bir cihaz ölçüldüyse sekme ona geçsin; aksi hâlde boş
+          // "Bu strateji için sonuç yok." ekranı açılıyordu.
+          const olculen = Object.keys(data.sonuc?.stratejiler || {})
+          setStrateji(s => (olculen.includes(s) ? s : (olculen[0] || s)))
           setLoading(false)
         } else if (data.durum === 'hata') {
           clearInterval(yoklamaRef.current)
@@ -736,6 +747,18 @@ export default function SiteSpeed() {
   // yalnızca açık Enter/Çalıştır ile tetiklenir
   useCommittedTarget(run, { autoRun: false })
 
+  // Genel Bakış › "Site hızını da ölçün" › Ölçümü başlat: kullanıcı ölçümü
+  // orada AÇIKÇA başlattı, burada yalnızca devralınır. Niyet ilk okumada
+  // silinir — StrictMode'un ikinci effect turu ikinci bir ölçüm başlatmaz.
+  useEffect(() => {
+    const niyet = peekPendingIntent('site-speed')
+    clearPendingIntent('site-speed')
+    if (niyet?.baslat && typeof niyet.domain === 'string' && niyet.domain) {
+      run(niyet.domain, niyet.stratejiler)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const aktif = result?.stratejiler?.[strateji]
 
   return (
@@ -744,14 +767,14 @@ export default function SiteSpeed() {
       <div className="px-8 pt-8 pb-6">
         <div className="flex items-center gap-3 mb-1">
           <div className="w-8 h-8 rounded-btn flex items-center justify-center"
-               style={{ background: 'linear-gradient(135deg, rgba(12,206,107,0.18) 0%, rgba(59,127,255,0.15) 100%)' }}>
-            <Gauge className="w-4 h-4" style={{ color: '#3b7eff' }} />
+               style={{ background: 'var(--secondary-container)' }}>
+            <Gauge className="w-4 h-4" style={{ color: 'var(--primary)' }} />
           </div>
-          <h1 className="text-headline-md font-semibold" style={{ color: '#1a1d2e', letterSpacing: '-0.01em' }}>
+          <h1 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)', letterSpacing: '-0.01em' }}>
             Site Hızı
           </h1>
         </div>
-        <p className="text-body-md" style={{ color: '#6b7388' }}>
+        <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
           Gerçek tarayıcıyla mobil ve masaüstü performans ölçümü — Core Web Vitals,
           şelale, sunucu fazları ve Türkçe çözüm önerileri
         </p>
@@ -767,13 +790,13 @@ export default function SiteSpeed() {
               : <><Zap className="w-4 h-4" /> {target.trim() ? `${target.trim()} hızını ölç` : 'Hız Testi Yap'}</>}
           </button>
           {!target.trim() && (
-            <p className="text-body-sm" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna bir alan adı yazın.
             </p>
           )}
           {googleEtkin && (
             <span className="text-label-sm px-2 py-1 rounded"
-                  style={{ background: 'rgba(12,206,107,0.1)', color: '#0a9d53' }}>
+                  style={{ background: 'var(--success-container)', color: 'var(--on-success-container)' }}>
               Google PSI + CrUX etkin
             </span>
           )}
@@ -783,20 +806,20 @@ export default function SiteSpeed() {
       {/* İlerleme */}
       {loading && (
         <div className="px-8 pb-6">
-          <div className="rounded-card px-5 py-4" style={{ background: '#ffffff' }}>
+          <div className="rounded-card px-5 py-4" style={{ background: 'var(--surface-card)' }}>
             <div className="flex items-center justify-between mb-2.5">
-              <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>{ilerleme.adim}</p>
-              <span className="text-label-md font-mono" style={{ color: '#3b7eff' }}>%{ilerleme.ilerleme}</span>
+              <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>{ilerleme.adim}</p>
+              <span className="text-label-md font-mono" style={{ color: 'var(--primary)' }}>%{ilerleme.ilerleme}</span>
             </div>
-            <div className="w-full rounded-full overflow-hidden" style={{ height: 6, background: '#eef0f6' }}>
+            <div className="w-full rounded-full overflow-hidden" style={{ height: 6, background: 'var(--surface-container)' }}>
               <div className="h-full rounded-full"
                    style={{
                      width: `${ilerleme.ilerleme}%`,
-                     background: 'linear-gradient(90deg, #4d8eff 0%, #0CCE6B 100%)',
+                     background: 'var(--primary)',
                      transition: 'width 0.5s ease',
                    }} />
             </div>
-            <p className="text-label-sm mt-2.5" style={{ color: '#9da5be' }}>
+            <p className="text-label-sm mt-2.5" style={{ color: 'var(--on-surface-variant)' }}>
               Gerçek bir tarayıcı sayfayı mobil ve masaüstü profillerinde yüklüyor.
               Ağ kısıtlaması uygulandığı için ölçüm 30-60 saniye sürebilir.
             </p>
@@ -810,13 +833,13 @@ export default function SiteSpeed() {
           {/* Özet çubuğu + strateji sekmeleri */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap">
-              <p className="text-body-sm font-mono" style={{ color: '#3b7eff' }}>{result.domain}</p>
-              <span style={{ color: '#9da5be' }}>·</span>
-              <p className="text-body-sm font-mono" style={{ color: '#6b7388' }}>{result.baglanti?.ip}</p>
+              <p className="text-body-sm font-mono" style={{ color: 'var(--primary)' }}>{result.domain}</p>
+              <span style={{ color: 'var(--on-surface-variant)' }}>·</span>
+              <p className="text-body-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>{result.baglanti?.ip}</p>
               {result.baglanti?.cdn && (
                 <>
-                  <span style={{ color: '#9da5be' }}>·</span>
-                  <p className="text-body-sm" style={{ color: '#6b7388' }}>{result.baglanti.cdn}</p>
+                  <span style={{ color: 'var(--on-surface-variant)' }}>·</span>
+                  <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{result.baglanti.cdn}</p>
                 </>
               )}
               <a href={`https://${result.domain}`} target="_blank" rel="noopener noreferrer"
@@ -825,7 +848,7 @@ export default function SiteSpeed() {
               </a>
             </div>
 
-            <div className="flex rounded-btn overflow-hidden" style={{ border: '1px solid rgba(0,6,30,0.1)' }}>
+            <div className="flex rounded-btn overflow-hidden" style={{ border: '1px solid var(--border-card)' }}>
               {[
                 { id: 'mobile', ad: 'Mobil', Ikon: Smartphone },
                 { id: 'desktop', ad: 'Masaüstü', Ikon: Monitor },
@@ -836,8 +859,8 @@ export default function SiteSpeed() {
                   <button key={id} onClick={() => setStrateji(id)}
                           className="flex items-center gap-2 px-4 py-2 text-label-md font-medium"
                           style={{
-                            background: secili ? 'rgba(37,99,235,0.09)' : '#ffffff',
-                            color: secili ? '#2563eb' : '#6b7388',
+                            background: secili ? 'var(--secondary-container)' : 'var(--surface-card)',
+                            color: secili ? 'var(--primary)' : 'var(--on-surface-variant)',
                           }}>
                     <Ikon className="w-3.5 h-3.5" />
                     {ad}
@@ -854,7 +877,7 @@ export default function SiteSpeed() {
           {aktif
             ? <StratejiPaneli v={aktif} baglanti={result.baglanti}
                               notlar={result.notlar} googleEtkin={result.google_etkin} />
-            : <p className="text-body-sm" style={{ color: '#9da5be' }}>Bu strateji için sonuç yok.</p>}
+            : <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>Bu strateji için sonuç yok.</p>}
         </div>
       )}
 
@@ -862,11 +885,11 @@ export default function SiteSpeed() {
       {!result && !loading && (
         <div className="flex-1 flex flex-col items-center justify-center pb-20">
           <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-               style={{ background: 'rgba(12,206,107,0.07)' }}>
-            <Gauge className="w-7 h-7 opacity-40" style={{ color: '#0CCE6B' }} />
+               style={{ background: 'var(--success-container)' }}>
+            <Gauge className="w-7 h-7 opacity-40" style={{ color: 'var(--on-success-container)' }} />
           </div>
-          <p className="text-title-md font-medium mb-1" style={{ color: '#4a5068' }}>Alan adı girin</p>
-          <p className="text-body-md text-center max-w-sm" style={{ color: '#6b7388' }}>
+          <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>Alan adı girin</p>
+          <p className="text-body-md text-center max-w-sm" style={{ color: 'var(--on-surface-variant)' }}>
             Sayfa gerçek bir Chromium'da mobil ve masaüstü profillerinde yüklenir;
             skor, Core Web Vitals, şelale ve çözüm önerileri çıkarılır.
           </p>

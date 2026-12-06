@@ -25,9 +25,9 @@ function fmtDate(epoch) {
 }
 
 const TYPE_ICON = {
-  dir:  { icon: Folder, color: '#f5c04a' },
-  file: { icon: File,   color: '#9da5be' },
-  link: { icon: Link2,  color: '#7dd5f4' },
+  dir:  { icon: Folder, color: 'var(--warning)' },
+  file: { icon: File,   color: 'var(--on-surface-variant)' },
+  link: { icon: Link2,  color: 'var(--primary)' },
 }
 
 // Dosya listesi — çift tık: dizine gir / dosyayı düzenle; satır ucunda
@@ -45,21 +45,21 @@ export default function FileTable({
   }
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto" style={{ background: '#ffffff' }}>
+    <div className="flex-1 min-h-0 overflow-y-auto" style={{ background: 'var(--surface-card)' }}>
       {/* Başlık satırı */}
       <div
         className="flex items-center gap-3 px-4 py-2 sticky top-0 z-10"
-        style={{ background: '#f0f2f7', borderBottom: '1px solid rgba(0,6,30,0.08)' }}
+        style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border-card)' }}
       >
-        <span className="text-label-sm font-medium flex-1" style={{ color: '#9da5be' }}>Ad</span>
-        <span className="text-label-sm font-medium text-right" style={{ color: '#9da5be', width: 80 }}>Boyut</span>
-        <span className="text-label-sm font-medium" style={{ color: '#9da5be', width: 130 }}>Değiştirilme</span>
-        <span className="text-label-sm font-medium font-mono" style={{ color: '#9da5be', width: 90 }}>İzinler</span>
+        <span className="text-label-sm font-medium flex-1" style={{ color: 'var(--on-surface-variant)' }}>Ad</span>
+        <span className="text-label-sm font-medium text-right" style={{ color: 'var(--on-surface-variant)', width: 80 }}>Boyut</span>
+        <span className="text-label-sm font-medium" style={{ color: 'var(--on-surface-variant)', width: 130 }}>Değiştirilme</span>
+        <span className="text-label-sm font-medium font-mono" style={{ color: 'var(--on-surface-variant)', width: 90 }}>İzinler</span>
         <span style={{ width: 132 }} />
       </div>
 
       {loading && (
-        <div className="flex items-center justify-center py-16" style={{ color: '#9da5be' }}>
+        <div className="flex items-center justify-center py-16" style={{ color: 'var(--on-surface-variant)' }}>
           <Loader2 className="w-5 h-5 animate-spin mr-2" />
           <span className="text-body-sm">Listeleniyor…</span>
         </div>
@@ -71,17 +71,17 @@ export default function FileTable({
           {cwd !== '/' && (
             <div
               className="flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-black/[0.02]"
-              style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}
+              style={{ borderBottom: '1px solid var(--border-card)' }}
               onDoubleClick={onGoUp}
               onClick={onGoUp}
             >
-              <ArrowUp className="w-4 h-4 flex-shrink-0" style={{ color: '#9da5be' }} />
-              <span className="text-body-sm font-mono" style={{ color: '#6b7388' }}>..</span>
+              <ArrowUp className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }} />
+              <span className="text-body-sm font-mono" style={{ color: 'var(--on-surface-variant)' }}>..</span>
             </div>
           )}
 
           {entries.length === 0 && (
-            <p className="text-body-sm text-center py-16" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm text-center py-16" style={{ color: 'var(--on-surface-variant)' }}>
               Bu dizin boş.
             </p>
           )}
@@ -95,8 +95,8 @@ export default function FileTable({
                 key={e.name}
                 className="group flex items-center gap-3 px-4 py-1.5 cursor-default select-none"
                 style={{
-                  borderBottom: '1px solid rgba(0,6,30,0.04)',
-                  background: isSel ? 'rgba(59,127,255,0.07)' : undefined,
+                  borderBottom: '1px solid var(--border-card)',
+                  background: isSel ? 'var(--secondary-container)' : undefined,
                 }}
                 onClick={() => setSelected(e.name)}
                 onDoubleClick={() => handleDoubleClick(e)}
@@ -104,18 +104,18 @@ export default function FileTable({
                 <Icon className="w-4 h-4 flex-shrink-0" style={{ color: cfg.color }} />
                 <span
                   className="text-body-sm font-mono flex-1 truncate"
-                  style={{ color: '#1a1d2e' }}
+                  style={{ color: 'var(--on-surface)' }}
                   title={e.name}
                 >
                   {e.name}
                 </span>
-                <span className="text-label-sm font-mono text-right flex-shrink-0" style={{ color: '#6b7388', width: 80 }}>
+                <span className="text-label-sm font-mono text-right flex-shrink-0" style={{ color: 'var(--on-surface-variant)', width: 80 }}>
                   {e.type === 'dir' ? '—' : humanSize(e.size)}
                 </span>
-                <span className="text-label-sm font-mono flex-shrink-0" style={{ color: '#6b7388', width: 130 }}>
+                <span className="text-label-sm font-mono flex-shrink-0" style={{ color: 'var(--on-surface-variant)', width: 130 }}>
                   {fmtDate(e.mtime)}
                 </span>
-                <span className="text-label-sm font-mono flex-shrink-0" style={{ color: '#9da5be', width: 90 }} title={e.perms}>
+                <span className="text-label-sm font-mono flex-shrink-0" style={{ color: 'var(--on-surface-variant)', width: 90 }} title={e.perms}>
                   {e.perm_octal || '—'}
                 </span>
 
@@ -139,7 +139,7 @@ export default function FileTable({
                       <KeySquare className="w-3.5 h-3.5" />
                     </RowBtn>
                   )}
-                  <RowBtn title="Sil" color="#ffb4ab" onClick={() => onDelete(e)}>
+                  <RowBtn title="Sil" color="var(--error-strong)" onClick={() => onDelete(e)}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </RowBtn>
                 </span>
@@ -152,7 +152,7 @@ export default function FileTable({
   )
 }
 
-function RowBtn({ title, color = '#6b7388', onClick, children }) {
+function RowBtn({ title, color = 'var(--on-surface-variant)', onClick, children }) {
   return (
     <button
       onClick={(ev) => { ev.stopPropagation(); onClick() }}

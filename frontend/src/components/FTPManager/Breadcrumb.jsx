@@ -9,7 +9,7 @@ export default function Breadcrumb({ path, onNavigate }) {
       <button
         onClick={() => onNavigate('/')}
         className="p-1 rounded hover:opacity-70 flex-shrink-0"
-        style={{ color: '#3b7eff' }}
+        style={{ color: 'var(--primary)' }}
         title="Kök dizin"
       >
         <Home className="w-3.5 h-3.5" />
@@ -19,11 +19,11 @@ export default function Breadcrumb({ path, onNavigate }) {
         const last = i === parts.length - 1
         return (
           <span key={target} className="flex items-center gap-1 flex-shrink-0">
-            <ChevronRight className="w-3 h-3" style={{ color: '#9da5be' }} />
+            <ChevronRight className="w-3 h-3" style={{ color: 'var(--on-surface-variant)' }} />
             <button
               onClick={() => !last && onNavigate(target)}
               className={`text-body-sm font-mono px-1 rounded ${last ? '' : 'hover:opacity-70'}`}
-              style={{ color: last ? '#1a1d2e' : '#3b7eff', cursor: last ? 'default' : 'pointer' }}
+              style={{ color: last ? 'var(--on-surface)' : 'var(--primary)', cursor: last ? 'default' : 'pointer' }}
             >
               {part}
             </button>

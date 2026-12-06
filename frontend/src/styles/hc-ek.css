@@ -1,0 +1,225 @@
+/* HostCheck Tonal — uygulama ekleri.
+ *
+ * tasarim/tokens.css ve tasarim/bundle.css pakettan ÜRETİLİR ve elle
+ * düzenlenmez. Paketin tanımlamadığı ama uygulamanın ihtiyaç duyduğu her şey
+ * burada: kabuk düzeni, Gelistirici-Teslimi.md › "Duyarlı davranış" kuralları,
+ * iskelet yükleme, tüm araçlar menüsü ve erişilebilirlik düzeltmeleri.
+ *
+ * Kural: yalnızca var(--token). Sabit renk yazılmaz (tests/tasarim.test.mjs
+ * bunu zorlar). Medya sorgularındaki 600/840 px, --bp-medium/--bp-expanded
+ * token'larının değeridir — CSS değişkeni medya sorgusunda kullanılamıyor.
+ */
+
+/* ── Kabuk ─────────────────────────────────────────────────────────────── */
+
+/* position: relative ŞART: görünmez erişilebilirlik metinleri (.hc-visually-hidden,
+   position:absolute) konumlu ata bulamazsa belgenin kendisine bağlanır ve kaydırma
+   kabının dışına taşıp sayfayı uzatır — mobilde alt menü ekranın altından kayıyordu. */
+.hc-shell { position: relative; display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
+.hc-shell__main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.hc-shell__top { flex: none; padding: var(--space-20) var(--space-40) var(--space-12); }
+.hc-shell__scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.hc-col { width: 100%; max-width: var(--size-content-max); margin: 0 auto; }
+
+/* "İçeriğe geç" — yalnızca klavye odağında görünür */
+.hc-atla {
+  position: absolute; left: var(--space-16); top: var(--space-16); z-index: 60;
+  transform: translateY(-200%);
+  padding: var(--space-12) var(--space-20); border-radius: var(--radius-full);
+  background: var(--primary); color: var(--on-primary); font: var(--text-label-md); text-decoration: none;
+}
+.hc-atla:focus-visible { transform: none; outline: none; box-shadow: var(--shadow-focus); }
+.hc-shell__scroll:focus { outline: none; }
+
+/* Bildirimler mobilde alt menünün üstüne binmesin */
+@media (max-width: 599px) {
+  .hc-toaster { bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* Ray tam yükseklikte ve kendi içinde kayar: 14 araç ~1000px tutuyor,
+   900px'lik bir dizüstü ekranında alttakiler aksi hâlde erişilemezdi. */
+.hc-shell-rail { flex: none; height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.hc-shell-rail--dar { display: none; }
+.hc-brand__mark--dar { width: 44px; height: 44px; margin-bottom: var(--space-12); flex: none; }
+
+/* Navigasyon öğeleri <button> (uygulamada router yok, adres değişmiyor).
+   Tailwind preflight düğmeyi zaten sıfırlıyor; kalan farklar: */
+button.hc-rail__item { width: 100%; }
+button.hc-list__item { width: 100%; text-align: left; }
+button.hc-brand { cursor: pointer; }
+button.hc-appbar__title { text-align: left; min-height: var(--size-touch-min); }
+
+/* Grup temsilcisi ("DNS" öğesi DNS History'deyken) — aria-current="true".
+   Paket yalnızca "page" değerini boyuyor. */
+.hc-rail__item[aria-current="true"] { color: var(--on-primary-container); font-weight: 700; }
+.hc-rail__item[aria-current="true"] .hc-rail__indicator { background: var(--primary-container); }
+.hc-bottom-nav__item[aria-current="true"] { color: var(--on-primary-container); font-weight: 700; }
+.hc-bottom-nav__item[aria-current="true"] .hc-bottom-nav__indicator { background: var(--primary-container); }
+
+.hc-topbar { display: flex; flex-wrap: wrap; gap: var(--space-16); align-items: center; }
+.hc-topbar .hc-search { flex: 1 1 420px; min-width: 0; }
+/* <input>'un doğal genişliği (~20 karakter) formun min-content'ine ekleniyor ve
+   üst çubuğun satır kırma kararını bozuyordu; büyüme zaten flex: 1 ile. */
+.hc-search__input { width: 0; }
+.hc-search__ipucu { flex: none; font: var(--text-body-sm); color: var(--on-surface-variant); white-space: nowrap; padding-right: var(--space-12); }
+
+/* Sistem durumu: henüz yanıt gelmedi */
+.hc-status--pending .hc-status__dot { background: var(--outline); }
+
+/* Mobil üst çubuk ve alt menü yalnızca dar ekranda */
+.hc-shell .hc-appbar, .hc-shell .hc-bottom-nav { display: none; }
+.hc-appbar__mark { flex: none; }
+.hc-bottom-nav { flex: none; }
+
+/* ── Sayfa ─────────────────────────────────────────────────────────────── */
+
+.hc-page { padding: var(--space-12) var(--space-40) var(--space-56); }
+.hc-page__stack { display: flex; flex-direction: column; gap: var(--space-28); }
+.hc-page__title { margin: 0; font: var(--text-display-sm); color: var(--on-surface); }
+.hc-page__desc { margin: 6px 0 0; max-width: 640px; font: var(--text-body-lg); color: var(--on-surface-variant); }
+
+/* Eski araçlar: kendi px-8 (32px) kenar boşluklarıyla gelir. Başlık çubuğuyla
+   aynı hizaya otursunlar diye boşluk pencere sınıfının değerine eşitlenir. */
+.hc-legacy { width: 100%; height: 100%; max-width: calc(var(--size-content-max) + 2 * var(--space-40)); margin: 0 auto; }
+.hc-legacy .px-8 { padding-left: var(--space-40); padding-right: var(--space-40); }
+
+/* ResultSummary: üst etiketteki birim büyük harfe çevrilmez ("397 ms") */
+.hc-summary__meta .hc-birim { text-transform: none; }
+.hc-summary__not { margin: 0; font: var(--text-body-sm); color: var(--on-hero-variant); }
+
+/* Uzun alan adı / değer taşmasın (teslim kontrol listesi) */
+.hc-card__value, .hc-list__detail, .hc-alert__title, .hc-alert__text { overflow-wrap: anywhere; }
+.hc-card__value { color: var(--on-surface); }
+/* Açıklama en çok 2 satır (CheckCard README); tam metin araçta */
+.hc-card__detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Kart bağlantısı <button> */
+button.hc-card__link { padding: 0; }
+
+/* Mobil liste: dokunma/üzerine gelme geri bildirimi */
+.hc-list__item:hover { background: var(--surface-container); }
+.hc-list__item--error:hover { background: var(--error-container); }
+.hc-list__item .hc-chip { flex: none; }
+
+/* Liste — dar ekran CheckCard karşılığı; geniş ekranda gizli */
+.hc-gb-liste { display: none; }
+
+/* Panel içindeki kontroller dar ekranda alt satıra iner (Panel README) */
+.hc-panel__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); }
+
+/* ── Yükleniyor: kartların yerinde aynı ölçüde iskelet ─────────────────── */
+
+.hc-iskelet { background: var(--surface-container); border-radius: var(--radius-24); }
+.hc-iskelet--ozet { min-height: 196px; border-radius: var(--radius-28); }
+.hc-iskelet--kart { min-height: 254px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hc-iskelet { animation: hc-nabiz 1.6s ease-out infinite; }
+}
+@keyframes hc-nabiz { 50% { opacity: .55; } }
+
+/* Canlı bölge: bant yokken görünmez ama erişilebilirlik ağacında kalır
+   (display:none olan canlı bölge içerik gelince güvenilir duyurmaz). */
+.hc-canli:not(:has(> .hc-alert)) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ── Tüm araçlar menüsü (mobil "Tümü", tablet "Daha fazla") ────────────── */
+
+.hc-sheet {
+  margin: 0; padding: 0; border: 0;
+  width: 100%; max-width: 100%; height: 100%; max-height: 100%;
+  background: var(--surface); color: var(--on-surface);
+}
+.hc-sheet::backdrop { background: color-mix(in srgb, var(--on-surface) 32%, transparent); }
+.hc-sheet__inner { display: flex; flex-direction: column; height: 100%; }
+.hc-sheet__head { flex: none; display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-8) var(--space-8) var(--space-20); min-height: 64px; }
+.hc-sheet__title { flex: 1; margin: 0; font: var(--text-title-xl); }
+.hc-sheet__body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-16) calc(var(--space-24) + env(safe-area-inset-bottom)); }
+.hc-sheet .hc-list { list-style: none; margin: 0; }
+.hc-sheet .hc-list__item[aria-current="page"] { background: var(--primary-container); color: var(--on-primary-container); }
+.hc-sheet .hc-list__item[aria-current="page"] .hc-list__icon { background: var(--surface-card); }
+
+/* ── Hareket: 150–200 ms ease-out; azaltma tercihinde hiç yok ───────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  .hc-btn, .hc-seg__btn, .hc-chip-link, .hc-rail__indicator, .hc-bottom-nav__indicator,
+  .hc-list__item, .hc-card__link, .hc-search {
+    transition: background-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+}
+
+/* ── Erişilebilirlik düzeltmeleri ──────────────────────────────────────── */
+
+/* SegmentedButton: .hc-seg `overflow: hidden` taşıyor, dıştan çizilen odak
+   halkasını kırpıyordu → içten çizilir (aynı iki halka, ters sırada). */
+.hc-seg__btn:focus-visible { box-shadow: inset 0 0 0 2px var(--primary), inset 0 0 0 4px var(--surface-card); border-radius: 0; }
+
+/* Yüksek kontrast (Windows) modunda box-shadow çizilmez; paket odakta
+   outline'ı kaldırdığı için odak tamamen kayboluyordu. */
+@media (forced-colors: active) {
+  .hc-btn:focus-visible, .hc-seg__btn:focus-visible, .hc-chip-link:focus-visible, .hc-rail__item:focus-visible,
+  .hc-bottom-nav__item:focus-visible, .hc-card__link:focus-visible, .hc-list__item:focus-visible,
+  .hc-search:focus-within {
+    outline: 2px solid CanvasText; outline-offset: 2px;
+  }
+  .hc-rail__item[aria-current] .hc-rail__indicator,
+  .hc-bottom-nav__item[aria-current] .hc-bottom-nav__indicator,
+  .hc-seg__btn[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .hc-status__dot, .hc-ring { forced-color-adjust: none; }
+}
+
+/* ── Tablet: 600–839 px (Gelistirici-Teslimi.md) ───────────────────────── */
+
+@media (min-width: 600px) and (max-width: 839px) {
+  .hc-shell-rail--genis { display: none; }
+  .hc-shell-rail--dar { display: flex; }
+  .hc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .hc-shell__top { padding: var(--space-20) var(--space-28) var(--space-12); }
+  /* Arama + durum + Yönetici Girişi tek satıra sığsın (746px − kenarlar) */
+  .hc-topbar .hc-search { flex-basis: 260px; }
+  .hc-page { padding: var(--space-12) var(--space-28) var(--space-56); }
+  .hc-legacy .px-8 { padding-left: var(--space-28); padding-right: var(--space-28); }
+  .hc-search { height: 56px; }
+  .hc-page__title { font-size: 32px; line-height: 40px; }
+  .hc-card__value { font-size: 26px; line-height: 32px; }
+
+  /* Dar ekran menüsü rayın yanından açılır */
+  .hc-sheet { width: 360px; max-width: calc(100% - 88px); margin-left: 88px; }
+}
+
+/* ── Mobil: < 600 px ───────────────────────────────────────────────────── */
+
+@media (max-width: 599px) {
+  .hc-shell-rail--genis, .hc-gb-izgara { display: none; }
+  .hc-gb-liste { display: flex; }
+  .hc-grid--iskelet > :nth-child(n+3) { display: none; }
+  .hc-shell .hc-appbar { display: flex; flex: none; }
+  .hc-shell .hc-bottom-nav {
+    display: flex;
+    height: calc(80px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+  }
+
+  .hc-summary { padding: var(--space-20); gap: var(--space-16); }
+  .hc-summary__domain { font-size: 22px; line-height: 28px; }
+
+  .hc-shell__top { padding: 0 var(--space-16) var(--space-12); }
+  .hc-page { padding: var(--space-8) var(--space-16) var(--space-28); }
+  .hc-legacy .px-8 { padding-left: var(--space-16); padding-right: var(--space-16); }
+  .hc-page__title { font: var(--text-title-xl); }
+  .hc-page__desc { font: var(--text-body-md); }
+  .hc-card__title { font-size: 16px; line-height: 22px; }
+
+  /* Arama: 52px, çalıştırma düğmesi yalnız ikon (etiket ekran okuyucuda kalır) */
+  .hc-search { height: 52px; padding-left: var(--space-16); }
+  .hc-search__btn { width: var(--size-touch-min); padding: 0; }
+  .hc-search__btn-etiket { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hc-search__ipucu { display: none; }
+
+  /* Üst çubukta yalnızca arama; durum hapı yalnızca kesintide görünür,
+     Yönetici Girişi TopAppBar'daki ikon düğmesine taşınır. */
+  .hc-topbar .hc-status:not(.hc-status--down), .hc-topbar .hc-topbar__admin { display: none; }
+
+  .hc-alert .hc-btn { width: 100%; }
+}

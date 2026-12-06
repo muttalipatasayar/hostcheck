@@ -10,28 +10,28 @@ import toast from 'react-hot-toast'
 import axios from 'axios'
 
 const STATUS_CONFIG = {
-  healthy: { icon: CheckCircle2, color: '#4a6cf7', dot: 'status-dot-healthy', label: 'Sağlıklı' },
-  warning: { icon: AlertTriangle, color: '#ffb786', dot: 'status-dot-warning', label: 'Uyarı' },
-  error:   { icon: XCircle,       color: '#ffb4ab', dot: 'status-dot-error',   label: 'Hata' },
-  info:    { icon: Info,           color: '#3b7eff', dot: 'status-dot-pending', label: 'Bilgi' },
+  healthy: { icon: CheckCircle2, color: 'var(--primary)', dot: 'status-dot-healthy', label: 'Sağlıklı' },
+  warning: { icon: AlertTriangle, color: 'var(--warning)', dot: 'status-dot-warning', label: 'Uyarı' },
+  error:   { icon: XCircle,       color: 'var(--error-strong)', dot: 'status-dot-error',   label: 'Hata' },
+  info:    { icon: Info,           color: 'var(--primary)', dot: 'status-dot-pending', label: 'Bilgi' },
 }
 
 // EPP domain status kodları — label + renk
 const EPP_STATUS = {
-  ok:                           { label: 'Aktif',                       color: '#a8d5a2', bg: 'rgba(168,213,162,0.12)' },
-  active:                       { label: 'Aktif',                       color: '#a8d5a2', bg: 'rgba(168,213,162,0.12)' },
-  clienttransferprohibited:     { label: 'Transfer Kilitli',            color: '#3b7eff', bg: 'rgba(59,127,255,0.09)'  },
-  servertransferprohibited:     { label: 'Transfer Kilitli (Kayıt Kur.)', color: '#3b7eff', bg: 'rgba(59,127,255,0.09)' },
-  clienthold:                   { label: 'Askıda — DNS Yok!',           color: '#ffb4ab', bg: 'rgba(255,180,171,0.12)' },
-  serverhold:                   { label: 'Askıda (Sunucu Engeli)',      color: '#ffb4ab', bg: 'rgba(255,180,171,0.12)' },
-  pendingtransfer:              { label: 'Transfer Bekliyor',           color: '#f5d37a', bg: 'rgba(245,211,122,0.1)'  },
-  pendingdelete:                { label: 'Silinme Bekliyor',            color: '#ffb4ab', bg: 'rgba(255,180,171,0.12)' },
-  redemptionperiod:             { label: 'Kurtarma Sürecinde',          color: '#ffb4ab', bg: 'rgba(255,180,171,0.12)' },
-  clientdeleteprohibited:       { label: 'Silme Kilitli',               color: '#6b7388', bg: 'rgba(141,144,153,0.1)'  },
-  serverdeleteprohibited:       { label: 'Silme Kilitli (Kayıt Kur.)', color: '#6b7388', bg: 'rgba(141,144,153,0.1)'  },
-  clientupdateprohibited:       { label: 'Güncelleme Kilitli',          color: '#6b7388', bg: 'rgba(141,144,153,0.1)'  },
-  clientrenewprohibited:        { label: 'Yenileme Kilitli',            color: '#f5d37a', bg: 'rgba(245,211,122,0.1)'  },
-  addperiod:                    { label: 'Yeni Kayıt (Koruma Süresi)',  color: '#d4a8ff', bg: 'rgba(212,168,255,0.1)'  },
+  ok:                           { label: 'Aktif',                       color: 'var(--on-success-container)', bg: 'var(--success-container)' },
+  active:                       { label: 'Aktif',                       color: 'var(--on-success-container)', bg: 'var(--success-container)' },
+  clienttransferprohibited:     { label: 'Transfer Kilitli',            color: 'var(--primary)', bg: 'var(--secondary-container)'  },
+  servertransferprohibited:     { label: 'Transfer Kilitli (Kayıt Kur.)', color: 'var(--primary)', bg: 'var(--secondary-container)' },
+  clienthold:                   { label: 'Askıda — DNS Yok!',           color: 'var(--error-strong)', bg: 'var(--error-row)' },
+  serverhold:                   { label: 'Askıda (Sunucu Engeli)',      color: 'var(--error-strong)', bg: 'var(--error-row)' },
+  pendingtransfer:              { label: 'Transfer Bekliyor',           color: 'var(--warning)', bg: 'var(--warning-container)'  },
+  pendingdelete:                { label: 'Silinme Bekliyor',            color: 'var(--error-strong)', bg: 'var(--error-row)' },
+  redemptionperiod:             { label: 'Kurtarma Sürecinde',          color: 'var(--error-strong)', bg: 'var(--error-row)' },
+  clientdeleteprohibited:       { label: 'Silme Kilitli',               color: 'var(--on-surface-variant)', bg: 'var(--surface-container-high)'  },
+  serverdeleteprohibited:       { label: 'Silme Kilitli (Kayıt Kur.)', color: 'var(--on-surface-variant)', bg: 'var(--surface-container-high)'  },
+  clientupdateprohibited:       { label: 'Güncelleme Kilitli',          color: 'var(--on-surface-variant)', bg: 'var(--surface-container-high)'  },
+  clientrenewprohibited:        { label: 'Yenileme Kilitli',            color: 'var(--warning)', bg: 'var(--warning-container)'  },
+  addperiod:                    { label: 'Yeni Kayıt (Koruma Süresi)',  color: 'var(--primary-hover)', bg: 'var(--secondary-container)'  },
 }
 
 const CHECK_ICONS = {
@@ -50,26 +50,28 @@ function CheckRow({ item }) {
 
   return (
     <div
-      className="flex items-center gap-4 px-5 py-3.5 transition-colors"
-      style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}
-      onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,6,30,0.02)'}
+      // Dar ekranda değer ve süre etiketin altına iner; 360px'te uzun NS/A
+      // listeleri satırı taşırıyor, etiketi "D/N/S" diye harf harf kırıyordu.
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 transition-colors"
+      style={{ borderBottom: '1px solid var(--border-card)' }}
+      onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-container-low)'}
       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
     >
       {/* Icon */}
       <div
         className="w-8 h-8 rounded-btn flex items-center justify-center flex-shrink-0"
-        style={{ background: 'rgba(59,127,255,0.05)' }}
+        style={{ background: 'var(--secondary-container)' }}
       >
-        <Icon className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
+        <Icon className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
       </div>
 
       {/* Label + detail + EPP badges */}
-      <div className="flex-1 min-w-0">
-        <p className="text-body-sm font-medium" style={{ color: '#1a1d2e' }}>
+      <div className="flex-1 min-w-[9rem]">
+        <p className="text-body-sm font-medium" style={{ color: 'var(--on-surface)' }}>
           {item.label}
         </p>
         {item.detail && (
-          <p className="text-label-md mt-0.5 truncate" style={{ color: '#6b7388' }}>
+          <p className="text-label-md mt-0.5 truncate" style={{ color: 'var(--on-surface-variant)' }}>
             {item.detail}
           </p>
         )}
@@ -77,7 +79,7 @@ function CheckRow({ item }) {
           <div className="flex flex-wrap gap-1.5 mt-1.5">
             {item.domain_statuses.map((s, i) => {
               const key = s.toLowerCase()
-              const meta = EPP_STATUS[key] || { label: s, color: '#6b7388', bg: 'rgba(141,144,153,0.1)' }
+              const meta = EPP_STATUS[key] || { label: s, color: 'var(--on-surface-variant)', bg: 'var(--surface-container-high)' }
               return (
                 <span
                   key={i}
@@ -96,8 +98,9 @@ function CheckRow({ item }) {
       {/* Value */}
       {item.value && (
         <code
-          className="text-label-md font-mono px-2 py-0.5 rounded flex-shrink-0"
-          style={{ background: '#f2f4fa', color: cfg.color }}
+          className="text-label-md font-mono px-2 py-0.5 rounded max-w-full truncate"
+          style={{ background: 'var(--surface-container)', color: cfg.color }}
+          title={item.value}
         >
           {item.value}
         </code>
@@ -105,7 +108,7 @@ function CheckRow({ item }) {
 
       {/* Latency */}
       {item.latency_ms != null && (
-        <p className="text-label-sm font-mono flex-shrink-0" style={{ color: '#9da5be' }}>
+        <p className="text-label-sm font-mono flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }}>
           {item.latency_ms < 1000 ? `${item.latency_ms}ms` : `${(item.latency_ms/1000).toFixed(1)}s`}
         </p>
       )}
@@ -135,19 +138,19 @@ function ErrorAnalysisPanel({ analysis, httpStatus }) {
       {/* Hata başlığı */}
       <div
         className="flex items-center gap-3 px-5 py-4 rounded-card"
-        style={{ background: '#f2f4fa' }}
+        style={{ background: 'var(--surface-container)' }}
       >
         <div
           className="w-9 h-9 rounded-btn flex items-center justify-center flex-shrink-0"
-          style={{ background: 'rgba(255,180,171,0.1)' }}
+          style={{ background: 'var(--error-row)' }}
         >
-          <XCircle className="w-4 h-4" style={{ color: '#ffb4ab' }} />
+          <XCircle className="w-4 h-4" style={{ color: 'var(--error-strong)' }} />
         </div>
         <div>
-          <p className="text-body-sm font-semibold" style={{ color: '#ffb4ab' }}>
+          <p className="text-body-sm font-semibold" style={{ color: 'var(--error-strong)' }}>
             {analysis.title}
           </p>
-          <p className="text-label-sm mt-0.5" style={{ color: '#6b7388' }}>
+          <p className="text-label-sm mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>
             Platform: {analysis.platform} · HTTP {httpStatus}
           </p>
         </div>
@@ -157,13 +160,13 @@ function ErrorAnalysisPanel({ analysis, httpStatus }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
         {/* Olası nedenler */}
-        <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+        <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
           <div
             className="flex items-center gap-2 px-4 py-3"
-            style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}
+            style={{ borderBottom: '1px solid var(--border-card)' }}
           >
-            <Info className="w-3.5 h-3.5" style={{ color: '#ffb786' }} />
-            <p className="text-label-md font-medium" style={{ color: '#ffb786' }}>
+            <Info className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--warning)' }}>
               Olası Nedenler
             </p>
           </div>
@@ -172,24 +175,24 @@ function ErrorAnalysisPanel({ analysis, httpStatus }) {
               <div key={i} className="flex items-start gap-2">
                 <span
                   className="text-label-sm font-mono mt-0.5 flex-shrink-0"
-                  style={{ color: '#9da5be' }}
+                  style={{ color: 'var(--on-surface-variant)' }}
                 >
                   {String(i + 1).padStart(2, '0')}
                 </span>
-                <p className="text-body-sm" style={{ color: '#4a5068' }}>{cause}</p>
+                <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{cause}</p>
               </div>
             ))}
           </div>
         </div>
 
         {/* Teknik adımlar — senin için */}
-        <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+        <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
           <div
             className="flex items-center gap-2 px-4 py-3"
-            style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}
+            style={{ borderBottom: '1px solid var(--border-card)' }}
           >
-            <Wrench className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />
-            <p className="text-label-md font-medium" style={{ color: '#3b7eff' }}>
+            <Wrench className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--primary)' }}>
               Sen Ne Yapacaksın
             </p>
           </div>
@@ -198,13 +201,13 @@ function ErrorAnalysisPanel({ analysis, httpStatus }) {
               <div key={i} className="flex items-start gap-2.5">
                 <div
                   className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5"
-                  style={{ background: 'rgba(59,127,255,0.09)' }}
+                  style={{ background: 'var(--secondary-container)' }}
                 >
-                  <span className="text-label-sm font-medium" style={{ color: '#3b7eff' }}>
+                  <span className="text-label-sm font-medium" style={{ color: 'var(--primary)' }}>
                     {i + 1}
                   </span>
                 </div>
-                <p className="text-body-sm" style={{ color: '#4a5068' }}>{step}</p>
+                <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{step}</p>
               </div>
             ))}
           </div>
@@ -212,31 +215,31 @@ function ErrorAnalysisPanel({ analysis, httpStatus }) {
       </div>
 
       {/* Müşteri yanıt taslağı */}
-      <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+      <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
         <button
           onClick={() => setShowCustomer(!showCustomer)}
           className="flex items-center justify-between w-full px-4 py-3 text-left"
-          style={{ borderBottom: showCustomer ? '1px solid rgba(0,6,30,0.06)' : 'none' }}
+          style={{ borderBottom: showCustomer ? '1px solid var(--border-card)' : 'none' }}
         >
           <div className="flex items-center gap-2">
-            <User className="w-3.5 h-3.5" style={{ color: '#4a6cf7' }} />
-            <p className="text-label-md font-medium" style={{ color: '#4a6cf7' }}>
+            <User className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+            <p className="text-label-md font-medium" style={{ color: 'var(--primary)' }}>
               {analysis.customer_action ? 'Müşteri Yapacak — Rehber Metin' : 'Müşteriye Yanıt Taslağı'}
             </p>
           </div>
           {showCustomer
-            ? <ChevronUp className="w-4 h-4" style={{ color: '#9da5be' }} />
-            : <ChevronDown className="w-4 h-4" style={{ color: '#9da5be' }} />
+            ? <ChevronUp className="w-4 h-4" style={{ color: 'var(--on-surface-variant)' }} />
+            : <ChevronDown className="w-4 h-4" style={{ color: 'var(--on-surface-variant)' }} />
           }
         </button>
         {showCustomer && (
           <div className="px-4 pb-4 pt-3">
-            <p className="text-body-sm mb-3" style={{ color: '#4a5068', lineHeight: '1.7' }}>
+            <p className="text-body-sm mb-3" style={{ color: 'var(--on-surface-variant)', lineHeight: '1.7' }}>
               {analysis.draft}
             </p>
             <button onClick={copyDraft} className="btn-ghost text-label-md">
               {copied
-                ? <><Check className="w-3.5 h-3.5" style={{ color: '#4a6cf7' }} /> Kopyalandı</>
+                ? <><Check className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} /> Kopyalandı</>
                 : <><Copy className="w-3.5 h-3.5" /> Kopyala</>
               }
             </button>
@@ -265,20 +268,20 @@ function SitePreview({ domain }) {
     <div>
       <p
         className="text-label-sm font-medium uppercase tracking-wider mb-3"
-        style={{ color: '#9da5be' }}
+        style={{ color: 'var(--on-surface-variant)' }}
       >
         Site Görünümü
       </p>
 
-      <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+      <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
         {/* Adres çubuğu */}
         <div
           className="flex items-center justify-between px-4 py-2.5"
-          style={{ borderBottom: '1px solid rgba(0,6,30,0.05)' }}
+          style={{ borderBottom: '1px solid var(--border-card)' }}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Monitor className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#6b7388' }} />
-            <p className="text-label-md font-mono truncate" style={{ color: '#6b7388' }}>
+            <Monitor className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'var(--on-surface-variant)' }} />
+            <p className="text-label-md font-mono truncate" style={{ color: 'var(--on-surface-variant)' }}>
               https://{domain}
             </p>
           </div>
@@ -300,12 +303,12 @@ function SitePreview({ domain }) {
         </div>
 
         {/* Screenshot alanı */}
-        <div className="relative" style={{ minHeight: '240px', background: '#f0f2f7' }}>
+        <div className="relative" style={{ minHeight: '240px', background: 'var(--surface)' }}>
           {/* Loading */}
           {!imgLoaded && !imgError && (
             <div
               className="absolute inset-0 flex flex-col items-center justify-center gap-2"
-              style={{ color: '#9da5be' }}
+              style={{ color: 'var(--on-surface-variant)' }}
             >
               <Loader2 className="w-5 h-5 animate-spin" />
               <p className="text-label-sm">Ekran görüntüsü alınıyor...</p>
@@ -316,11 +319,11 @@ function SitePreview({ domain }) {
           {imgError && (
             <div
               className="absolute inset-0 flex flex-col items-center justify-center gap-2"
-              style={{ color: '#9da5be' }}
+              style={{ color: 'var(--on-surface-variant)' }}
             >
               <Monitor className="w-7 h-7 opacity-30" />
-              <p className="text-body-sm" style={{ color: '#6b7388' }}>Önizleme alınamadı</p>
-              <p className="text-label-sm text-center max-w-xs" style={{ color: '#9da5be' }}>
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>Önizleme alınamadı</p>
+              <p className="text-label-sm text-center max-w-xs" style={{ color: 'var(--on-surface-variant)' }}>
                 Site HTTPS'i reddediyor veya screenshot servisi ulaşamıyor olabilir
               </p>
             </div>
@@ -374,18 +377,18 @@ export default function QuickCheck() {
         <div className="flex items-center gap-3 mb-1">
           <div
             className="w-8 h-8 rounded-btn flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg, rgba(173,198,255,0.2) 0%, rgba(77,142,255,0.15) 100%)' }}
+            style={{ background: 'var(--secondary-container)' }}
           >
-            <Zap className="w-4 h-4" style={{ color: '#3b7eff' }} />
+            <Zap className="w-4 h-4" style={{ color: 'var(--primary)' }} />
           </div>
           <h1
             className="text-headline-md font-semibold"
-            style={{ color: '#1a1d2e', letterSpacing: '-0.01em' }}
+            style={{ color: 'var(--on-surface)', letterSpacing: '-0.01em' }}
           >
             Hızlı Kontrol
           </h1>
         </div>
-        <p className="text-body-md" style={{ color: '#6b7388' }}>
+        <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
           Alan adı yaz — WHOIS, DNS, SSL, HTTP kontrollerini saniyeler içinde gör
         </p>
       </div>
@@ -405,7 +408,7 @@ export default function QuickCheck() {
             }
           </button>
           {!target.trim() && (
-            <p className="text-body-sm" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna bir alan adı yazın.
             </p>
           )}
@@ -415,19 +418,19 @@ export default function QuickCheck() {
       {/* Results */}
       {loading && (
         <div className="px-8">
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {[1,2,3,4,5,6].map(i => (
               <div
                 key={i}
                 className="flex items-center gap-4 px-5 py-3.5 animate-pulse"
-                style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}
+                style={{ borderBottom: '1px solid var(--border-card)' }}
               >
-                <div className="w-8 h-8 rounded-btn" style={{ background: '#f2f4fa' }} />
+                <div className="w-8 h-8 rounded-btn" style={{ background: 'var(--surface-container)' }} />
                 <div className="flex-1 flex flex-col gap-1.5">
-                  <div className="h-3 rounded w-32" style={{ background: '#f2f4fa' }} />
-                  <div className="h-3 rounded w-56" style={{ background: '#f0f2f8' }} />
+                  <div className="h-3 rounded w-32" style={{ background: 'var(--surface-container)' }} />
+                  <div className="h-3 rounded w-56" style={{ background: 'var(--surface-container)' }} />
                 </div>
-                <div className="h-5 w-20 rounded" style={{ background: '#f2f4fa' }} />
+                <div className="h-5 w-20 rounded" style={{ background: 'var(--surface-container)' }} />
               </div>
             ))}
           </div>
@@ -439,22 +442,22 @@ export default function QuickCheck() {
 
           {/* Overall status banner */}
           <div
-            className="flex items-center justify-between px-5 py-4 rounded-card"
-            style={{ background: '#ffffff' }}
+            className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 rounded-card"
+            style={{ background: 'var(--surface-card)' }}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className={`status-dot ${overallCfg?.dot}`} />
                 <p className="text-body-sm font-medium" style={{ color: overallCfg?.color }}>
                   {overallCfg?.label}
                 </p>
               </div>
-              <span style={{ color: '#9da5be' }}>·</span>
-              <p className="text-body-sm font-mono" style={{ color: '#3b7eff' }}>
+              <span style={{ color: 'var(--on-surface-variant)' }}>·</span>
+              <p className="text-body-sm font-mono" style={{ color: 'var(--primary)' }}>
                 {result.domain}
               </p>
-              <span style={{ color: '#9da5be' }}>·</span>
-              <p className="text-body-sm" style={{ color: '#6b7388' }}>
+              <span style={{ color: 'var(--on-surface-variant)' }}>·</span>
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 {result.summary}
               </p>
             </div>
@@ -462,12 +465,12 @@ export default function QuickCheck() {
               <code
                 className="text-label-md font-mono px-2.5 py-1 rounded"
                 style={{
-                  background: result.http_status >= 500 ? 'rgba(255,180,171,0.1)'
-                    : result.http_status >= 400 ? 'rgba(255,183,134,0.1)'
-                    : 'rgba(177,198,249,0.1)',
-                  color: result.http_status >= 500 ? '#ffb4ab'
-                    : result.http_status >= 400 ? '#ffb786'
-                    : '#4a6cf7',
+                  background: result.http_status >= 500 ? 'var(--error-row)'
+                    : result.http_status >= 400 ? 'var(--warning-container)'
+                    : 'var(--secondary-container)',
+                  color: result.http_status >= 500 ? 'var(--error-strong)'
+                    : result.http_status >= 400 ? 'var(--warning)'
+                    : 'var(--primary)',
                 }}
               >
                 HTTP {result.http_status}
@@ -476,7 +479,7 @@ export default function QuickCheck() {
           </div>
 
           {/* Check rows */}
-          <div className="rounded-card overflow-hidden" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
             {result.checks.map((item, i) => (
               <CheckRow key={i} item={item} />
             ))}
@@ -490,7 +493,7 @@ export default function QuickCheck() {
             <div>
               <p
                 className="text-label-sm font-medium uppercase tracking-wider mb-3"
-                style={{ color: '#9da5be' }}
+                style={{ color: 'var(--on-surface-variant)' }}
               >
                 Hata Analizi
               </p>
@@ -505,10 +508,10 @@ export default function QuickCheck() {
           {!result.error_analysis && result.overall === 'warning' && (
             <div
               className="px-5 py-4 rounded-card flex items-center gap-3"
-              style={{ background: 'rgba(255,183,134,0.06)' }}
+              style={{ background: 'var(--warning-container)' }}
             >
-              <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: '#ffb786' }} />
-              <p className="text-body-sm" style={{ color: '#4a5068' }}>
+              <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warning)' }} />
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 Bazı kontrollerde uyarı mevcut. Detayları yukarıdan inceleyin.
               </p>
             </div>
@@ -518,10 +521,10 @@ export default function QuickCheck() {
           {result.overall === 'healthy' && (
             <div
               className="px-5 py-4 rounded-card flex items-center gap-3"
-              style={{ background: 'rgba(177,198,249,0.06)' }}
+              style={{ background: 'var(--secondary-container)' }}
             >
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: '#4a6cf7' }} />
-              <p className="text-body-sm" style={{ color: '#4a5068' }}>
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--primary)' }} />
+              <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
                 Tüm kontroller başarılı. Alan adı sağlıklı görünüyor.
               </p>
             </div>
@@ -534,14 +537,14 @@ export default function QuickCheck() {
         <div className="flex-1 flex flex-col items-center justify-center pb-20">
           <div
             className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-            style={{ background: 'rgba(59,127,255,0.05)' }}
+            style={{ background: 'var(--secondary-container)' }}
           >
-            <Search className="w-7 h-7 opacity-30" style={{ color: '#3b7eff' }} />
+            <Search className="w-7 h-7 opacity-30" style={{ color: 'var(--primary)' }} />
           </div>
-          <p className="text-title-md font-medium mb-1" style={{ color: '#4a5068' }}>
+          <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>
             Alan adı girin
           </p>
-          <p className="text-body-md text-center max-w-xs" style={{ color: '#6b7388' }}>
+          <p className="text-body-md text-center max-w-xs" style={{ color: 'var(--on-surface-variant)' }}>
             WHOIS, DNS (NS/A/MX), SSL ve HTTP kontrolleri otomatik çalışır
           </p>
         </div>

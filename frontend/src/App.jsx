@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Menu } from 'lucide-react'
-import { clsx } from 'clsx'
 import { Toaster } from 'react-hot-toast'
-import Sidebar from './components/Sidebar'
+import NavRail from './components/shell/NavRail'
+import { UstCubuk, AltMenu } from './components/shell/MobilNav'
+import TumAraclar from './components/shell/TumAraclar'
 import TargetBar from './components/shell/TargetBar'
 import GenelBakis from './components/GenelBakis'
 import QuickCheck from './components/QuickCheck'
@@ -46,9 +46,8 @@ function AppShell() {
   const [view, setView] = useState('genel-bakis')
   const [visitedKeepAlive, setVisitedKeepAlive] = useState(() => new Set())
   const [paletteOpen, setPaletteOpen] = useState(false)
-  // Mobil çekmece. Masaüstünde (lg+) kenar çubuğu her zaman açıktır ve bu
-  // state hiç kullanılmaz; dar ekranda 240px'lik çubuk içeriği 150px'e
-  // sıkıştırdığı için panel kullanılamaz hâle geliyordu.
+  // Tüm araçlar menüsü — mobilde "Tümü", tablette "Daha fazla" açar.
+  // Masaüstünde ray 14 aracın hepsini gösterdiği için hiç kullanılmaz.
   const [menuAcik, setMenuAcik] = useState(false)
   const { setPendingIntent } = useTarget()
 
@@ -57,7 +56,7 @@ function AppShell() {
       setVisitedKeepAlive(prev => prev.has(destination) ? prev : new Set(prev).add(destination))
     }
     setView(destination)
-    setMenuAcik(false)     // mobilde seçim yapınca çekmece kapansın
+    setMenuAcik(false)     // dar ekranda seçim yapınca menü kapansın
   }
 
   // Kabuk kısayolları — yığının tabanı; modal/palet scope'ları üstüne biner
@@ -101,52 +100,28 @@ function AppShell() {
 
   return (
     <>
-      <div className="flex h-screen overflow-hidden" style={{ background: '#f0f2f7' }}>
-        {/* Mobil çekmece açıkken arka planı karart — dokununca kapanır */}
-        {menuAcik && (
-          <div
-            className="lg:hidden fixed inset-0 z-30"
-            style={{ background: 'rgba(0,6,30,0.35)' }}
-            onClick={() => setMenuAcik(false)}
-            aria-hidden="true"
-          />
-        )}
+      <div className="hc-root hc-shell">
+        {/* Klavyeyle gezen biri içeriğe ulaşmak için 14 menü öğesini geçmesin */}
+        <a href="#icerik" className="hc-atla">İçeriğe geç</a>
 
-        <div
-          className={clsx(
-            'flex-shrink-0 z-40 transition-transform duration-200',
-            'max-lg:fixed max-lg:inset-y-0 max-lg:left-0',
-            menuAcik ? 'max-lg:translate-x-0' : 'max-lg:-translate-x-full',
-          )}
-          style={{ borderRight: '1px solid rgba(0,6,30,0.09)' }}
-        >
-          <Sidebar
-            activeView={view}
-            onNavigate={navigate}
-            onKapat={() => setMenuAcik(false)}
-          />
-        </div>
+        <NavRail view={view} onNavigate={navigate} onMenuAc={() => setMenuAcik(true)} menuAcik={menuAcik} />
 
-        <main className="flex-1 flex flex-col overflow-hidden min-w-0" style={{ background: '#f0f2f7' }}>
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              onClick={() => setMenuAcik(true)}
-              aria-label="Menüyü aç"
-              className="lg:hidden flex-shrink-0 ml-3 p-2 rounded-btn"
-              style={{ color: '#4a5068' }}
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="flex-1 min-w-0">
+        <div className="hc-shell__main">
+          <UstCubuk onNavigate={navigate} />
+
+          <div className="hc-shell__top">
+            <div className="hc-col">
               <TargetBar view={view} />
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <main id="icerik" tabIndex={-1} className="hc-shell__scroll">
             {/* Koşullu render edilen araçlar — key yalnızca fade animasyonu için,
-                keepAlive araçlar bu bloğun DIŞINDA yaşadığından unmount etmez */}
+                keepAlive araçlar bu bloğun DIŞINDA yaşadığından unmount etmez.
+                Genel Bakış Tonal sayfa düzenini kendisi kurar; eski araçlar
+                kendi px-8 boşluklarıyla gelir ve hc-legacy onları hizalar. */}
             {!isKeepAliveView && (
-              <div className="h-full animate-fade-in" key={view}>
+              <div className={`animate-fade-in${view === 'genel-bakis' ? '' : ' hc-legacy'}`} key={view}>
                 {renderContent()}
               </div>
             )}
@@ -157,29 +132,37 @@ function AppShell() {
               return (
                 <div
                   key={id}
-                  className="h-full"
+                  className="hc-legacy"
                   style={{ display: view === id ? undefined : 'none' }}
                 >
                   <Component />
                 </div>
               )
             })}
-          </div>
-        </main>
+          </main>
+
+          <AltMenu view={view} onNavigate={navigate} onMenuAc={() => setMenuAcik(true)} menuAcik={menuAcik} />
+        </div>
+
+        {menuAcik && (
+          <TumAraclar view={view} onNavigate={navigate} onKapat={() => setMenuAcik(false)} />
+        )}
 
         <Toaster
           position="bottom-right"
+          containerClassName="hc-toaster"
           toastOptions={{
             style: {
-              background: '#ffffff',
-              color: '#1a1d2e',
-              border: '1px solid rgba(0,6,30,0.1)',
-              borderRadius: '0.5rem',
-              fontSize: '0.875rem',
-              boxShadow: '0 4px 16px rgba(0,6,30,0.1)',
+              background: 'var(--surface-card)',
+              color: 'var(--on-surface)',
+              border: '1px solid var(--outline)',
+              borderRadius: 'var(--radius-12)',
+              font: 'var(--text-body-md)',
+              boxShadow: 'none',
+              maxWidth: 420,
             },
-            success: { iconTheme: { primary: '#16a34a', secondary: '#ffffff' } },
-            error:   { iconTheme: { primary: '#dc2626', secondary: '#ffffff' } },
+            success: { iconTheme: { primary: 'var(--success)', secondary: 'var(--on-primary)' } },
+            error:   { iconTheme: { primary: 'var(--error)', secondary: 'var(--on-primary)' } },
             duration: 3000,
           }}
         />

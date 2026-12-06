@@ -1,0 +1,176 @@
+/* ÜRETİLDİ — elle düzenlemeyin. Kaynak: HostCheck Tonal paketi, scripts/tasarim-al.mjs */
+/* HostCheck Tonal — generated from tokens.json */
+:root, [data-theme="light"] {
+  --primary: #006a66; /* Ana renk. Dolu butonlar, ilerleme halkasının dolu kısmı, linkler, marka kutusu. Metin olarak `surface`, `surface-card` ve `hero-container` üzerinde kullanılabilir (≥5:1). */
+  --primary-hover: #00504d; /* `primary` dolgulu öğelerin hover/basılı hali; kart ikon kapsülündeki ikon; `hero-container` üzerindeki üst etiket metni. */
+  --on-primary: #ffffff; /* `primary` ve `error` zeminindeki metin ve ikonlar (6,4:1 ve üzeri). */
+  --primary-container: #b8ece6; /* Aktif navigasyon göstergesi (rail ve alt menü), seçili segment butonu. */
+  --on-primary-container: #00201e; /* `primary-container` üzerindeki metin ve ikonlar. */
+  --hero-container: #cdefea; /* Sonuç özeti kartının (ResultSummary) zemini; halkanın iç dairesi. */
+  --on-hero-variant: #22413e; /* `hero-container` üzerindeki ikincil metin (açıklama, ‘sağlıklı’ etiketi). */
+  --secondary-container: #d3e6e3; /* Kontrol kartı ikon kapsülü, boş durum ikon kutusu, outlined buton hover zemini. */
+  --progress-track: #9cc8c2; /* İlerleme halkasının boş kısmı, yalnızca `hero-container` üzerinde. Anlamı halkanın ortasındaki sayı taşır. */
+  --surface: #f4f8f7; /* Sayfa zemini. */
+  --surface-container-low: #eaf2f0; /* Masaüstü/tablet navigasyon rayı zemini. */
+  --surface-container: #e6efed; /* İkincil paneller (Site hızı paneli), mobil alt menü, nötr rozet zemini. */
+  --surface-container-high: #e1ebe9; /* Arama çubuğu zemini; rail öğesi hover göstergesi. */
+  --surface-card: #ffffff; /* Kontrol kartları, liste, araç paneli, durum hapı zemini. */
+  --on-surface: #171d1c; /* Ana metin: başlıklar, değerler, gövde. `surface`, `surface-card` ve tüm `*-container` zeminlerinde okunur. */
+  --on-surface-variant: #3f4947; /* İkincil metin, pasif navigasyon öğeleri, placeholder, ikonlar. `surface`, `surface-card`, `surface-container*` üzerinde ≥7:1. */
+  --outline: #6f7977; /* Outlined buton ve segment butonu kenarlığı (`surface` üzerinde ≥4:1). */
+  --outline-variant: #bec9c6; /* Araç bağlantı chip’i (ToolChip) kenarlığı. Beyaz üzerinde 1,7:1: kenarlık tek başına anlam taşımaz, chip metni taşır. Tasarımdaki değer olduğu gibi korundu. */
+  --border-card: #dce5e3; /* Kart ve liste kenarlığı. Dekoratif; kartı zemin tonu da ayırır. */
+  --border-subtle: #d5e0dd; /* Sistem durumu hapı (SystemStatus) kenarlığı. Dekoratif. */
+  --success: #1e8e4e; /* Sistem durumu noktası (API yanıt veriyor). Her zaman yanında metinle kullanılır. */
+  --success-container: #d7f2df; /* Olumlu durum rozeti zemini (Sağlıklı, Geçerli, Erişilebilir, Temiz). */
+  --on-success-container: #14532d; /* `success-container` üzerindeki rozet metni ve ikonu. */
+  --error: #b3261e; /* Tehlike butonu dolgusu (DNS Toolbox’a git), uyarı bandı ikonu, kesinti noktası. */
+  --error-strong: #8c1d18; /* Sorun rozeti metni, uyarı bandı üst etiketi, sorunlu kartın link rengi; `error` butonunun hover hali. */
+  --error-container: #ffdad6; /* Uyarı bandı (AlertBanner) zemini, Sorun rozeti zemini, sorunlu kartın ikon kapsülü. */
+  --on-error-container: #410002; /* `error-container` üzerindeki başlık metni. */
+  --error-text-variant: #5c1a14; /* `error-container` üzerindeki açıklama metni. */
+  --error-surface: #fff1ef; /* Uyarı bandındaki ikon kutusu. */
+  --error-row: #fff4f2; /* Mobil listede sorunlu satırın zemini. */
+  --error-border: #f2b8b5; /* Sorunlu kontrol kartının 2px kenarlığı. Beyaz üzerinde 1,6:1: dekoratif; sorunu kart içindeki ‘Sorun’ rozeti söyler. */
+  --warning: #9a5200; /* Bilinçli ekleme. ‘Dikkat’ durumunun ikonu (örn. SSL’in bitmesine 30 günden az kaldı). */
+  --warning-container: #ffe6c7; /* Bilinçli ekleme. Dikkat rozeti ve dikkat bandı zemini. */
+  --on-warning-container: #6b3a00; /* Bilinçli ekleme. `warning-container` üzerindeki metin (≥7:1). */
+  --shadow-focus: 0 0 0 2px #ffffff, 0 0 0 4px #006a66; /* Klavye odağı (:focus-visible). İçte beyaz, dışta `primary`; her zeminde ≥3:1. */
+}
+:root {
+  --space-4: 4px; /* İkon ile etiket arası (rail), satır içi küçük boşluk. */
+  --space-8: 8px; /* Buton içi ikon–metin arası, chip’ler arası. */
+  --space-12: 12px; /* Kart içi öğeler arası, buton grupları arası. */
+  --space-16: 16px; /* Kart ızgarası boşluğu; mobil sayfa kenar boşluğu. */
+  --space-20: 20px; /* Uyarı bandı dikey iç boşluğu; mobil kart iç boşluğu. */
+  --space-24: 24px; /* Kontrol kartı iç boşluğu. */
+  --space-28: 28px; /* Masaüstü bölümler arası boşluk; panel iç boşluğu; tablet kenar boşluğu. */
+  --space-32: 32px; /* Sonuç özeti kartı iç boşluğu ve öğe arası. */
+  --space-40: 40px; /* Masaüstü sayfa yatay kenar boşluğu. */
+  --space-56: 56px; /* Sayfa alt boşluğu; boş durum dikey boşluğu. */
+  --radius-8: 8px; /* Durum rozeti, araç chip’i. */
+  --radius-12: 12px; /* Sistem durumu hapı, mobil marka kutusu. */
+  --radius-14: 14px; /* Kart ikon kapsülü. */
+  --radius-16: 16px; /* Marka kutusu, uyarı bandı ikon kutusu. */
+  --radius-20: 20px; /* Uyarı bandı, mobil liste ve kartlar. */
+  --radius-24: 24px; /* Kontrol kartı, paneller. */
+  --radius-28: 28px; /* Sonuç özeti kartı (en büyük yüzey). */
+  --radius-full: 9999px; /* Butonlar, arama çubuğu, segment grubu, navigasyon göstergesi. */
+  --size-touch-min: 44px; /* Dokunulabilir her öğenin en küçük yüksekliği/genişliği. */
+  --size-control-sm: 40px; /* Araç chip’i (masaüstü). Dokunmatikte `size-control-md` kullanın. */
+  --size-control-md: 44px; /* Standart buton, segment, durum hapı. */
+  --size-control-lg: 48px; /* Ana eylem butonları, ikon butonu. */
+  --size-search: 60px; /* Masaüstü arama çubuğu yüksekliği (tablet 56, mobil 52). */
+  --size-icon: 22px; /* Standart ikon. */
+  --size-icon-sm: 16px; /* Buton ve rozet içi ikon. */
+  --size-nav-rail: 112px; /* Masaüstü navigasyon rayı genişliği (tablette 88px). */
+  --size-content-max: 1200px; /* İçerik alanının en büyük genişliği. */
+  --bp-medium: 600px; /* Tablet düzeninin başladığı genişlik: rail (88px) + 2 sütun kart. */
+  --bp-expanded: 840px; /* Masaüstü düzeninin başladığı genişlik: rail (112px) + auto-fill kart ızgarası. */
+  --bp-large: 1200px; /* İçerik `size-content-max` genişliğine ulaşır, ortalanır. */
+  --font-sans: "Roboto Flex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-display-sm: 600 36px/44px var(--font-sans); /* Sayfa başlığı (H1), masaüstü. Tablette 32/40, mobilde `title-xl`. */
+  --text-headline-lg: 600 32px/40px var(--font-sans); /* Sonuç özetinde alan adı (masaüstü). */
+  --text-headline-md: 600 30px/36px var(--font-sans); /* Kontrol kartındaki ana değer. Tablette 26/32. */
+  --text-title-xl: 600 22px/28px var(--font-sans); /* Panel/bölüm başlığı; mobilde sayfa başlığı ve alan adı. */
+  --text-title-md: 600 18px/26px var(--font-sans); /* Kart başlığı, boş durum başlığı. */
+  --text-body-lg: 400 17px/26px var(--font-sans); /* Sayfa açıklaması, sonuç özeti metni, arama kutusundaki yazı. */
+  --text-body-md: 400 15px/23px var(--font-sans); /* Kart açıklaması, panel metni. Bu boyutun altına gövde metni yazmayın. */
+  --text-body-sm: 400 14px/20px var(--font-sans); /* Mobil liste ikincil satırı, sistem durumu hapı. */
+  --text-label-lg: 600 16px/24px var(--font-sans); /* 48px buton metni. */
+  --text-label-md: 600 15px/20px var(--font-sans); /* 44px buton metni, kart linki. */
+  --text-label-sm: 600 14px/20px var(--font-sans); /* Durum rozeti (StatusChip). */
+  --text-overline: 700 13px/18px var(--font-sans); /* Büyük harfli üst etiket. Yalnızca bu stil büyük harf kullanır. */
+  --text-nav-label: 500 13px/18px var(--font-sans); /* Navigasyon rayı etiketi; aktif öğede 700. */
+}
+.display-sm {
+  font-family: var(--font-sans);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.headline-lg {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.headline-md {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.title-xl {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.title-md {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-md {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 23px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.label-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.label-md {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.label-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.overline {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+}
+.nav-label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0;
+}

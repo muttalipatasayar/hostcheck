@@ -15,6 +15,9 @@ export function TargetProvider({ children }) {
   // Hazır Yanıtlar'ın yerel filtresi — hedef DEĞİL, çubuğun bağlama göre
   // değişen içeriği (sorgu tetiklemez, sadece listeyi süzer)
   const [filter, setFilter] = useState('')
+  // Bir araç hedef üzerinde çalışırken true — arama çubuğu düğmesi pasifleşir
+  // ve "Kontrol ediliyor…" der (SearchBar README). Şimdilik Genel Bakış bildiriyor.
+  const [mesgul, setMesgul] = useState(false)
 
   // Sekmeler arası niyet aktarımı: palet `navigate()` + `setPendingIntent()`
   // yapar, hedef araç ilk render'da peek'ler ve mount effect'inde temizler.
@@ -41,6 +44,7 @@ export function TargetProvider({ children }) {
     <TargetContext.Provider value={{
       target, setTarget, commitSeq, commitTarget,
       filter, setFilter,
+      mesgul, setMesgul,
       setPendingIntent, peekPendingIntent, clearPendingIntent,
     }}>
       {children}

@@ -195,8 +195,8 @@ export default function SSHAccess() {
 
       {/* ── Sayfa başlığı ────────────────────────────────────────────────────── */}
       <ConnectionHeader
-        icon={<Terminal className="w-4 h-4" style={{ color: '#3b7eff' }} />}
-        iconBg="linear-gradient(135deg, rgba(173,198,255,0.2) 0%, rgba(77,142,255,0.15) 100%)"
+        icon={<Terminal className="w-4 h-4" style={{ color: 'var(--primary)' }} />}
+        iconBg="var(--secondary-container)"
         title="SSH Terminal"
         subtitle={isConnected
           ? `${activeConn.username}@${activeConn.host}:${activeConn.port} — aktif oturum`
@@ -208,14 +208,14 @@ export default function SSHAccess() {
       {/* ── Bağlantı formu ───────────────────────────────────────────────────── */}
       {showForm && (
         <div className="px-8 pb-5 flex-shrink-0 overflow-y-auto">
-          <div className="rounded-card p-5" style={{ background: '#ffffff' }}>
-            <p className="text-label-sm font-medium mb-4" style={{ color: '#6b7388' }}>
+          <div className="rounded-card p-5" style={{ background: 'var(--surface-card)' }}>
+            <p className="text-label-sm font-medium mb-4" style={{ color: 'var(--on-surface-variant)' }}>
               BAĞLANTI BİLGİLERİ
             </p>
 
             <div className="grid grid-cols-3 gap-3 mb-3">
               <div className="col-span-2">
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>
                   Sunucu (Host / IP)
                 </label>
                 <input
@@ -228,7 +228,7 @@ export default function SSHAccess() {
                 />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Port</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Port</label>
                 <input
                   type="number"
                   className="input-field w-full"
@@ -242,7 +242,7 @@ export default function SSHAccess() {
 
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Kullanıcı Adı</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Kullanıcı Adı</label>
                 <input
                   type="text"
                   className="input-field w-full"
@@ -254,7 +254,7 @@ export default function SSHAccess() {
                 />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Şifre</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Şifre</label>
                 <input
                   type="password"
                   className="input-field w-full"
@@ -271,7 +271,7 @@ export default function SSHAccess() {
             {errorMsg && (
               <div
                 className="rounded-btn px-4 py-2.5 mb-4 text-body-sm flex items-start gap-2"
-                style={{ background: 'rgba(255,180,171,0.08)', color: '#ffb4ab', border: '1px solid rgba(255,180,171,0.2)' }}
+                style={{ background: 'var(--error-row)', color: 'var(--error-strong)', border: '1px solid var(--error-border)' }}
               >
                 <X className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 {errorMsg}
@@ -291,8 +291,8 @@ export default function SSHAccess() {
           {/* Kayıtlı bağlantılar */}
           <SavedConnectionsList
             items={saved.items}
-            icon={<Terminal className="w-3.5 h-3.5" style={{ color: '#3b7eff' }} />}
-            iconBg="rgba(173,198,255,0.08)"
+            icon={<Terminal className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />}
+            iconBg="var(--secondary-container)"
             subtitle={(c) => `port ${c.port}`}
             onSelect={(c) => setForm({ ...c, password: '' })}
             onRemove={saved.remove}
@@ -305,7 +305,7 @@ export default function SSHAccess() {
         <div className="px-8 pb-4 flex-shrink-0">
           <div
             className="rounded-btn px-4 py-2.5 flex items-center gap-2.5 text-body-sm"
-            style={{ background: 'rgba(59,127,255,0.06)', border: '1px solid rgba(59,127,255,0.10)', color: '#3b7eff' }}
+            style={{ background: 'var(--secondary-container)', border: '1px solid var(--outline-variant)', color: 'var(--primary)' }}
           >
             <PlugZap className="w-4 h-4 animate-pulse" />
             {form.username}@{form.host}:{form.port} — bağlanıyor…
@@ -315,7 +315,7 @@ export default function SSHAccess() {
 
       {/* ── Terminal penceresi ───────────────────────────────────────────────── */}
       <RemoteWindowFrame
-        tabIcon={<span className="font-bold" style={{ color: '#3b7eff', letterSpacing: '-0.5px' }}>{'>'}_</span>}
+        tabIcon={<span className="font-bold" style={{ color: '#8ab4ff', letterSpacing: '-0.5px' }}>{'>'}_</span>}
         tabLabel={isConnected || isConnecting
           ? `${activeConn.username || form.username}@${activeConn.host || form.host}:${activeConn.port || form.port}`
           : 'terminal'}

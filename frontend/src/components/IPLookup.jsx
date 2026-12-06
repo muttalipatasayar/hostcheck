@@ -29,7 +29,7 @@ function CopyBtn({ text }) {
     <button
       onClick={copy}
       className="p-1 rounded opacity-50 hover:opacity-100 transition-opacity"
-      style={{ color: '#3b7eff' }}
+      style={{ color: 'var(--primary)' }}
       title="Kopyala"
     >
       {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -40,18 +40,18 @@ function CopyBtn({ text }) {
 function InfoRow({ icon: Icon, label, value, mono, copy, color }) {
   if (!value) return null
   return (
-    <div className="flex items-start gap-3 py-2.5" style={{ borderBottom: '1px solid rgba(0,6,30,0.05)' }}>
+    <div className="flex items-start gap-3 py-2.5" style={{ borderBottom: '1px solid var(--border-card)' }}>
       <div
         className="w-7 h-7 rounded flex items-center justify-center flex-shrink-0 mt-0.5"
-        style={{ background: 'rgba(59,127,255,0.06)' }}
+        style={{ background: 'var(--secondary-container)' }}
       >
-        <Icon className="w-3.5 h-3.5" style={{ color: '#9da5be' }} />
+        <Icon className="w-3.5 h-3.5" style={{ color: 'var(--on-surface-variant)' }} />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-label-sm" style={{ color: '#9da5be' }}>{label}</p>
+        <p className="text-label-sm" style={{ color: 'var(--on-surface-variant)' }}>{label}</p>
         <p
           className={`text-body-sm font-medium mt-0.5 ${mono ? 'font-mono' : ''}`}
-          style={{ color: color || '#1a1d2e', wordBreak: 'break-all' }}
+          style={{ color: color || 'var(--on-surface)', wordBreak: 'break-all' }}
         >
           {value}
         </p>
@@ -66,27 +66,27 @@ const NETWORK_TAGS = [
     key: 'is_hosting',
     label: 'Datacenter / Hosting',
     icon: Server,
-    color: '#3b7eff',
-    bg: 'rgba(59,127,255,0.09)',
-    border: 'rgba(173,198,255,0.2)',
+    color: 'var(--primary)',
+    bg: 'var(--secondary-container)',
+    border: 'var(--outline-variant)',
     desc: 'Bu IP bir veri merkezi veya hosting firmasına ait',
   },
   {
     key: 'is_proxy',
     label: 'VPN / Proxy',
     icon: ShieldAlert,
-    color: '#f5d37a',
-    bg: 'rgba(245,211,122,0.1)',
-    border: 'rgba(245,211,122,0.2)',
+    color: 'var(--warning)',
+    bg: 'var(--warning-container)',
+    border: 'var(--warning)',
     desc: 'Bu IP VPN, proxy veya Tor çıkış noktası olarak işaretlenmiş',
   },
   {
     key: 'is_mobile',
     label: 'Mobil Ağ',
     icon: Smartphone,
-    color: '#a8d5a2',
-    bg: 'rgba(168,213,162,0.1)',
-    border: 'rgba(168,213,162,0.2)',
+    color: 'var(--on-success-container)',
+    bg: 'var(--success-container)',
+    border: 'var(--success)',
     desc: 'Bu IP mobil operatör ağına ait',
   },
 ]
@@ -129,15 +129,15 @@ export default function IPLookup() {
         <div className="flex items-center gap-3 mb-1">
           <div
             className="w-8 h-8 rounded-btn flex items-center justify-center"
-            style={{ background: 'linear-gradient(135deg,rgba(168,213,162,.2) 0%,rgba(100,200,120,.15) 100%)' }}
+            style={{ background: 'var(--secondary-container)' }}
           >
-            <Globe className="w-4 h-4" style={{ color: '#a8d5a2' }} />
+            <Globe className="w-4 h-4" style={{ color: 'var(--on-success-container)' }} />
           </div>
-          <h1 className="text-headline-md font-semibold" style={{ color: '#1a1d2e', letterSpacing: '-0.01em' }}>
+          <h1 className="text-headline-md font-semibold" style={{ color: 'var(--on-surface)', letterSpacing: '-0.01em' }}>
             IP Sorgulama
           </h1>
         </div>
-        <p className="text-body-md" style={{ color: '#6b7388' }}>
+        <p className="text-body-md" style={{ color: 'var(--on-surface-variant)' }}>
           IP adresi veya alan adı sorgula — firma, ülke, ASN ve ağ türü bilgisi
         </p>
       </div>
@@ -149,7 +149,7 @@ export default function IPLookup() {
             onClick={commitTarget}
             disabled={loading || !target.trim()}
             className="btn-primary flex-shrink-0 flex items-center gap-2"
-            style={{ background: loading ? undefined : 'linear-gradient(135deg,#a8d5a2,#6dc87a)' }}
+            style={{ background: loading ? undefined : 'var(--primary)' }}
           >
             {loading
               ? <><Loader2 className="w-4 h-4 animate-spin" /> Sorgulanıyor…</>
@@ -157,7 +157,7 @@ export default function IPLookup() {
             }
           </button>
           {!target.trim() && (
-            <p className="text-body-sm" style={{ color: '#9da5be' }}>
+            <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>
               Üstteki hedef çubuğuna IP adresi veya alan adı yazın.
             </p>
           )}
@@ -169,7 +169,7 @@ export default function IPLookup() {
         <div className="px-8 pb-4">
           <div
             className="rounded-btn px-4 py-3 flex items-center gap-2 text-body-sm"
-            style={{ background: 'rgba(255,180,171,0.08)', color: '#ffb4ab', border: '1px solid rgba(255,180,171,0.2)' }}
+            style={{ background: 'var(--error-row)', color: 'var(--error-strong)', border: '1px solid var(--error-border)' }}
           >
             <X className="w-4 h-4 flex-shrink-0" />
             {error}
@@ -180,22 +180,22 @@ export default function IPLookup() {
       {/* ── Skeleton ───────────────────────────────────────────────────────── */}
       {loading && (
         <div className="px-8">
-          <div className="rounded-card overflow-hidden animate-pulse" style={{ background: '#ffffff' }}>
+          <div className="rounded-card overflow-hidden animate-pulse" style={{ background: 'var(--surface-card)' }}>
             <div className="px-6 py-5 flex items-center gap-4"
-              style={{ borderBottom: '1px solid rgba(0,6,30,0.06)' }}>
-              <div className="w-16 h-16 rounded-card" style={{ background: '#f2f4fa' }} />
+              style={{ borderBottom: '1px solid var(--border-card)' }}>
+              <div className="w-16 h-16 rounded-card" style={{ background: 'var(--surface-container)' }} />
               <div className="flex flex-col gap-2 flex-1">
-                <div className="h-5 w-40 rounded" style={{ background: '#f2f4fa' }} />
-                <div className="h-4 w-28 rounded" style={{ background: '#f0f2f8' }} />
+                <div className="h-5 w-40 rounded" style={{ background: 'var(--surface-container)' }} />
+                <div className="h-4 w-28 rounded" style={{ background: 'var(--surface-container)' }} />
               </div>
             </div>
             {[1,2,3,4,5].map(i => (
               <div key={i} className="flex items-center gap-3 px-6 py-3"
-                style={{ borderBottom: '1px solid rgba(0,6,30,0.04)' }}>
-                <div className="w-7 h-7 rounded" style={{ background: '#f2f4fa' }} />
+                style={{ borderBottom: '1px solid var(--border-card)' }}>
+                <div className="w-7 h-7 rounded" style={{ background: 'var(--surface-container)' }} />
                 <div className="flex flex-col gap-1.5 flex-1">
-                  <div className="h-3 w-24 rounded" style={{ background: '#f0f2f8' }} />
-                  <div className="h-4 w-52 rounded" style={{ background: '#f2f4fa' }} />
+                  <div className="h-3 w-24 rounded" style={{ background: 'var(--surface-container)' }} />
+                  <div className="h-4 w-52 rounded" style={{ background: 'var(--surface-container)' }} />
                 </div>
               </div>
             ))}
@@ -210,17 +210,17 @@ export default function IPLookup() {
           {/* ── Hero card ── */}
           <div
             className="rounded-card overflow-hidden"
-            style={{ background: '#ffffff', border: '1px solid rgba(0,6,30,0.10)' }}
+            style={{ background: 'var(--surface-card)', border: '1px solid var(--border-card)' }}
           >
             {/* Top bar */}
             <div
               className="px-6 py-5 flex items-center gap-5 flex-wrap"
-              style={{ background: '#f7f8fc', borderBottom: '1px solid rgba(0,6,30,0.08)' }}
+              style={{ background: 'var(--surface-container-low)', borderBottom: '1px solid var(--border-card)' }}
             >
               {/* Flag + country */}
               <div
                 className="w-16 h-16 rounded-card flex items-center justify-center flex-shrink-0 text-4xl select-none"
-                style={{ background: '#f0f2f7' }}
+                style={{ background: 'var(--surface)' }}
                 title={result.country || ''}
               >
                 {flagEmoji(result.country_code)}
@@ -229,16 +229,16 @@ export default function IPLookup() {
               <div className="flex-1 min-w-0">
                 {/* IP address */}
                 <div className="flex items-center gap-2 mb-1">
-                  <p className="text-title-md font-mono font-semibold" style={{ color: '#a8d5a2' }}>
+                  <p className="text-title-md font-mono font-semibold" style={{ color: 'var(--on-success-container)' }}>
                     {result.query}
                   </p>
                   <CopyBtn text={result.query} />
                 </div>
                 {/* Country */}
-                <p className="text-body-md font-medium" style={{ color: '#1a1d2e' }}>
+                <p className="text-body-md font-medium" style={{ color: 'var(--on-surface)' }}>
                   {result.country || '—'}
                   {result.city && (
-                    <span style={{ color: '#6b7388' }}> · {result.city}{result.region ? `, ${result.region}` : ''}</span>
+                    <span style={{ color: 'var(--on-surface-variant)' }}> · {result.city}{result.region ? `, ${result.region}` : ''}</span>
                   )}
                 </p>
               </div>
@@ -277,7 +277,7 @@ export default function IPLookup() {
                 label="ASN"
                 value={result.asn ? `${result.asn}${result.asn_name ? '  —  ' + result.asn_name : ''}` : null}
                 mono
-                color="#3b7eff"
+                color="var(--primary)"
               />
               <InfoRow
                 icon={MapPin}
@@ -296,7 +296,7 @@ export default function IPLookup() {
                   label="Koordinat"
                   value={`${result.lat?.toFixed(4)}, ${result.lon?.toFixed(4)}`}
                   mono
-                  color="#9da5be"
+                  color="var(--on-surface-variant)"
                 />
               )}
             </div>
@@ -307,7 +307,7 @@ export default function IPLookup() {
             <div>
               <p
                 className="text-label-sm font-medium uppercase tracking-wider mb-2.5"
-                style={{ color: '#9da5be' }}
+                style={{ color: 'var(--on-surface-variant)' }}
               >
                 Ağ Özellikleri
               </p>
@@ -331,7 +331,7 @@ export default function IPLookup() {
                       <p className="text-body-sm font-semibold" style={{ color: t.color }}>
                         {t.label}
                       </p>
-                      <p className="text-label-sm mt-0.5" style={{ color: '#6b7388' }}>
+                      <p className="text-label-sm mt-0.5" style={{ color: 'var(--on-surface-variant)' }}>
                         {t.desc}
                       </p>
                     </div>
@@ -345,17 +345,17 @@ export default function IPLookup() {
           {!result.is_hosting && !result.is_proxy && !result.is_mobile && (
             <div
               className="flex items-center gap-2.5 px-4 py-3 rounded-btn text-body-sm"
-              style={{ background: 'rgba(168,213,162,0.06)', border: '1px solid rgba(168,213,162,0.15)' }}
+              style={{ background: 'var(--success-container)', border: '1px solid var(--success)' }}
             >
-              <Wifi className="w-4 h-4 flex-shrink-0" style={{ color: '#a8d5a2' }} />
-              <p style={{ color: '#6b7388' }}>
+              <Wifi className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--on-success-container)' }} />
+              <p style={{ color: 'var(--on-surface-variant)' }}>
                 Standart ev/ofis bağlantısı — VPN, proxy veya datacenter değil
               </p>
             </div>
           )}
 
           {/* Source note */}
-          <p className="text-label-sm flex items-center gap-1.5" style={{ color: '#f2f4fa' }}>
+          <p className="text-label-sm flex items-center gap-1.5" style={{ color: 'var(--on-surface-variant)' }}>
             <Info className="w-3 h-3" />
             Veri kaynağı: ip-api.com
           </p>
@@ -367,14 +367,14 @@ export default function IPLookup() {
         <div className="flex-1 flex flex-col items-center justify-center pb-20">
           <div
             className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4"
-            style={{ background: 'rgba(168,213,162,0.06)' }}
+            style={{ background: 'var(--success-container)' }}
           >
-            <Globe className="w-7 h-7 opacity-30" style={{ color: '#a8d5a2' }} />
+            <Globe className="w-7 h-7 opacity-30" style={{ color: 'var(--on-success-container)' }} />
           </div>
-          <p className="text-title-md font-medium mb-1" style={{ color: '#4a5068' }}>
+          <p className="text-title-md font-medium mb-1" style={{ color: 'var(--on-surface-variant)' }}>
             IP adresi veya alan adı girin
           </p>
-          <p className="text-body-md text-center max-w-xs" style={{ color: '#6b7388' }}>
+          <p className="text-body-md text-center max-w-xs" style={{ color: 'var(--on-surface-variant)' }}>
             Firma, ülke, şehir, ASN ve ağ türü bilgisi görüntülenir
           </p>
           {/* Quick examples */}
@@ -384,7 +384,7 @@ export default function IPLookup() {
                 key={ip}
                 onClick={() => { setTarget(ip); commitTarget() }}
                 className="text-label-sm font-mono px-3 py-1.5 rounded-btn transition-colors"
-                style={{ background: '#ffffff', color: '#6b7388', border: '1px solid rgba(0,6,30,0.09)' }}
+                style={{ background: 'var(--surface-card)', color: 'var(--on-surface-variant)', border: '1px solid var(--border-card)' }}
               >
                 {ip}
               </button>

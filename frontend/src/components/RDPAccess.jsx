@@ -333,8 +333,8 @@ export default function RDPAccess() {
 
       {/* ── Sayfa başlığı ──────────────────────────────────────────────────────── */}
       <ConnectionHeader
-        icon={<Monitor className="w-4 h-4" style={{ color: '#d4a8ff' }} />}
-        iconBg="linear-gradient(135deg,rgba(212,168,255,.2) 0%,rgba(168,85,247,.15) 100%)"
+        icon={<Monitor className="w-4 h-4" style={{ color: 'var(--primary-hover)' }} />}
+        iconBg="var(--secondary-container)"
         title="RDP Uzak Masaüstü"
         subtitle={isConnected
           ? `${activeConn?.username}@${activeConn?.host}:${activeConn?.port} — aktif oturum`
@@ -346,15 +346,15 @@ export default function RDPAccess() {
       {/* ── Bağlantı formu ───────────────────────────────────────────────────── */}
       {showForm && (
         <div className="px-8 pb-5 flex-shrink-0 overflow-y-auto">
-          <div className="rounded-card p-5" style={{ background: '#ffffff' }}>
-            <p className="text-label-sm font-medium mb-4" style={{ color: '#6b7388' }}>
+          <div className="rounded-card p-5" style={{ background: 'var(--surface-card)' }}>
+            <p className="text-label-sm font-medium mb-4" style={{ color: 'var(--on-surface-variant)' }}>
               BAĞLANTI BİLGİLERİ
             </p>
 
             {/* Satır 1: Host + Port */}
             <div className="grid grid-cols-3 gap-3 mb-3">
               <div className="col-span-2">
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>
                   Sunucu (Host / IP)
                 </label>
                 <input
@@ -367,7 +367,7 @@ export default function RDPAccess() {
                 />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Port</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Port</label>
                 <input
                   type="number"
                   className="input-field w-full"
@@ -383,7 +383,7 @@ export default function RDPAccess() {
             {/* Satır 2: Kullanıcı adı + Şifre */}
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Kullanıcı Adı</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Kullanıcı Adı</label>
                 <input
                   type="text"
                   className="input-field w-full"
@@ -395,7 +395,7 @@ export default function RDPAccess() {
                 />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>Şifre</label>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>Şifre</label>
                 <input
                   type="password"
                   className="input-field w-full"
@@ -411,8 +411,8 @@ export default function RDPAccess() {
             {/* Satır 3: Domain + Güvenlik modu */}
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>
-                  Domain <span style={{ color: '#9da5be' }}>(isteğe bağlı)</span>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>
+                  Domain <span style={{ color: 'var(--on-surface-variant)' }}>(isteğe bağlı)</span>
                 </label>
                 <input
                   type="text"
@@ -424,7 +424,7 @@ export default function RDPAccess() {
                 />
               </div>
               <div>
-                <label className="text-label-sm mb-1.5 block" style={{ color: '#6b7388' }}>
+                <label className="text-label-sm mb-1.5 block" style={{ color: 'var(--on-surface-variant)' }}>
                   Güvenlik Modu
                 </label>
                 <select
@@ -444,7 +444,7 @@ export default function RDPAccess() {
             {errorMsg && (
               <div
                 className="rounded-btn px-4 py-2.5 mb-4 text-body-sm flex items-start gap-2"
-                style={{ background: 'rgba(255,180,171,0.08)', color: '#ffb4ab', border: '1px solid rgba(255,180,171,0.2)' }}
+                style={{ background: 'var(--error-row)', color: 'var(--error-strong)', border: '1px solid var(--error-border)' }}
               >
                 <X className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 {errorMsg}
@@ -464,19 +464,19 @@ export default function RDPAccess() {
               {/* guacd canlı durum rozeti */}
               <div className="flex items-center gap-1.5 text-label-sm">
                 {guacd === null && (
-                  <span className="flex items-center gap-1.5" style={{ color: '#9da5be' }}>
+                  <span className="flex items-center gap-1.5" style={{ color: 'var(--on-surface-variant)' }}>
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" /> guacd kontrol ediliyor…
                   </span>
                 )}
                 {guacd?.running === true && (
-                  <span className="flex items-center gap-1.5" style={{ color: '#4a6cf7' }}>
+                  <span className="flex items-center gap-1.5" style={{ color: 'var(--primary)' }}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> guacd çalışıyor ({guacd.address})
                   </span>
                 )}
                 {guacd?.running === false && (
-                  <span className="flex items-center gap-1.5" style={{ color: '#ffb4ab' }}>
+                  <span className="flex items-center gap-1.5" style={{ color: 'var(--error-strong)' }}>
                     <XCircle className="w-3.5 h-3.5" /> guacd ÇALIŞMIYOR — bağlantı kurulamaz
-                    <button onClick={checkGuacd} className="underline hover:opacity-70" style={{ color: '#3b7eff' }}>
+                    <button onClick={checkGuacd} className="underline hover:opacity-70" style={{ color: 'var(--primary)' }}>
                       yeniden dene
                     </button>
                   </span>
@@ -488,14 +488,14 @@ export default function RDPAccess() {
             <div
               className="mt-4 px-3 py-2.5 rounded-btn text-label-sm"
               style={guacd?.running === false
-                ? { background: 'rgba(255,180,171,0.08)', color: '#c14953', border: '1px solid rgba(255,180,171,0.2)' }
-                : { background: 'rgba(59,127,255,0.05)', color: '#6b7388', border: '1px solid rgba(59,127,255,0.09)' }}
+                ? { background: 'var(--error-row)', color: 'var(--error-strong)', border: '1px solid var(--error-border)' }
+                : { background: 'var(--secondary-container)', color: 'var(--on-surface-variant)', border: '1px solid var(--outline-variant)' }}
             >
-              <span style={{ color: guacd?.running === false ? '#c14953' : '#3b7eff' }}>
+              <span style={{ color: guacd?.running === false ? 'var(--error-strong)' : 'var(--primary)' }}>
                 {guacd?.running === false ? 'guacd başlatın:' : 'guacd kurulum:'}
               </span>
               {'  '}
-              <code style={{ color: '#6b7388', background: 'rgba(0,6,30,0.04)', padding: '1px 6px', borderRadius: 4 }}>
+              <code style={{ color: 'var(--on-surface-variant)', background: 'var(--surface-container)', padding: '1px 6px', borderRadius: 4 }}>
                 docker run -d --restart unless-stopped -p 4822:4822 guacamole/guacd
               </code>
             </div>
@@ -504,8 +504,8 @@ export default function RDPAccess() {
           {/* Kayıtlı bağlantılar */}
           <SavedConnectionsList
             items={saved.items}
-            icon={<Monitor className="w-3.5 h-3.5" style={{ color: '#d4a8ff' }} />}
-            iconBg="rgba(212,168,255,0.08)"
+            icon={<Monitor className="w-3.5 h-3.5" style={{ color: 'var(--primary-hover)' }} />}
+            iconBg="var(--secondary-container)"
             subtitle={(c) => `port ${c.port}${c.domain ? ` · ${c.domain}` : ''}`}
             onSelect={(c) => setForm({ host: c.host, port: c.port, username: c.username, password: '', domain: c.domain || '' })}
             onRemove={saved.remove}
@@ -518,7 +518,7 @@ export default function RDPAccess() {
         <div className="px-8 pb-4 flex-shrink-0">
           <div
             className="rounded-btn px-4 py-2.5 flex items-center gap-2.5 text-body-sm"
-            style={{ background: 'rgba(212,168,255,0.07)', border: '1px solid rgba(212,168,255,0.12)', color: '#d4a8ff' }}
+            style={{ background: 'var(--secondary-container)', border: '1px solid var(--outline-variant)', color: 'var(--primary-hover)' }}
           >
             <PlugZap className="w-4 h-4 animate-pulse" />
             {form.username}@{form.host}:{form.port} — bağlanıyor…

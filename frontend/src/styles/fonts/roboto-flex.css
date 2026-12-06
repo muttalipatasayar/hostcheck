@@ -1,0 +1,30 @@
+/* Roboto Flex — kendi sunucumuzdan (değişken: wght 100–1000, opsz 8–144).
+ *
+ * Kaynak: @fontsource-variable/roboto-flex 5.3.2 (opsz alt kümesi), lisans
+ * SIL OFL 1.1 — OFL-RobotoFlex.txt. Yalnızca latin + latin-ext alınır:
+ * Türkçedeki ğ ı ş İ latin-ext'te (U+011F, U+0131, U+015F, U+0130), ç ö ü
+ * latin'de. Tarayıcı unicode-range sayesinde yalnızca gereken dosyayı indirir.
+ *
+ * SHA-256:
+ *   6ccf7a9846bd137f4a7355538df60ef177a01fc7cc3edbbabc69413062f72db0  roboto-flex-latin-opsz-normal.woff2
+ *   ed3a88caf46151931f817da61513a69af89129a82eb788d46296ed88c167b2d7  roboto-flex-latin-ext-opsz-normal.woff2
+ */
+@font-face {
+  font-family: 'Roboto Flex';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url(./roboto-flex-latin-ext-opsz-normal.woff2) format('woff2-variations'),
+       url(./roboto-flex-latin-ext-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Roboto Flex';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url(./roboto-flex-latin-opsz-normal.woff2) format('woff2-variations'),
+       url(./roboto-flex-latin-opsz-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}

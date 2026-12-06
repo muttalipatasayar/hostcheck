@@ -66,11 +66,11 @@ export default function RemoteWindowFrame({
                 kısayolu görünür olmalı, yoksa "palet bozuk" sanılır */}
             <span
               className="hidden sm:flex items-center gap-1 text-label-sm select-none"
-              style={{ color: '#6b7388' }}
+              style={{ color: '#9da5be' }}
               title="Uzak oturum odaktayken Ctrl+K uzak makineye gider; komut paleti için Ctrl+Alt+K kullanın"
             >
               Palet:
-              <kbd className="px-1 py-0.5 rounded" style={{ background: 'rgba(255,255,255,0.08)', color: '#9da5be', fontSize: 10 }}>
+              <kbd className="px-1 py-0.5 rounded" style={{ background: 'rgba(255,255,255,0.08)', color: '#c9cdd6', fontSize: 12 }}>
                 Ctrl+Alt+K
               </kbd>
             </span>

@@ -37,8 +37,22 @@ Migrations must be written **idempotently** (inspect `sa.inspect(op.get_bind()).
 
 ### Tests
 
-Backend has a pytest suite under `backend/tests/`. There is still no frontend
-test runner — `npm run build` remains the closest thing to a frontend check.
+Backend has a pytest suite under `backend/tests/`. Frontend has two layers,
+neither adds an npm dependency:
+
+```bash
+cd frontend
+npm test                    # node --test tests/ — saf mantık + tasarım kuralları (ağsız, ~1 sn)
+npm run build && npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
+npm run test:e2e -- http://127.0.0.1:4173 /tmp/e2e   # Chromium; /api TAKLİT edilir, üretime istek gitmez
+```
+
+`tests/genelBakis.test.mjs` Genel Bakış modelini (rozet, halka, "önce buraya bak"
+seçimi, Türkçe ekli özet cümlesi), `tests/tasarim.test.mjs` tasarım kurallarını
+(menü/ikon eşlemesi, ikon üretecinin güvenlik kapısı, token kontrastları, **yeni
+kodda sabit renk yok**) ölçer. `tests/e2e/tonal_e2e.py` teslim kontrol listesini
+gerçek tarayıcıda doğrular: 360/834/1440 px'te taşma, ≥44 px dokunma hedefi,
+WCAG kontrastı, odak halkası, canlı bölge, üçüncü taraf istek yokluğu.
 
 ```bash
 cd backend
@@ -153,18 +167,46 @@ RDP also requires `guacd` reachable at `127.0.0.1:4822` (`docker run -d -p 4822:
 
 ### Frontend: no router
 
-`App.jsx` holds a `view` string in `useState` and switches on it; `Sidebar.jsx` holds the `navItems` array that sets it. There is no react-router. Adding a tab = new component + one `navItems` entry + one `case` in the switch. Components fetch with bare `axios` (no shared API client) and own their loading/error state.
+`App.jsx` holds a `view` string in `useState` and switches on it; `lib/tools.js` (`TOOLS`) is the catalogue every menu reads — NavRail, tablet rail, mobile BottomNav, "Tüm araçlar" sheet, command palette. There is no react-router; menu items are `<button>`s with `aria-current`. Adding a tab = new component + one `TOOLS` entry (with a Tonal `ikon` and a `grup`) + one `case` in the switch. `tests/tasarim.test.mjs` fails if a view lights up zero or two items in the narrow menus. Components fetch with bare `axios` (no shared API client) and own their loading/error state.
 
-### Styling
+### Styling — HostCheck Tonal
 
-Two layers, both in play at once:
+The UI follows the **HostCheck Tonal** design system (light, tonal surfaces, no
+shadows, Roboto Flex). Source pack: `/opt/hostcheck/yenitasarim` (README,
+`Gelistirici-Teslimi.md`, component READMEs). Layers, in import order (`main.jsx`):
 
-1. **Design tokens** in `tailwind.config.js` — Material-style names (`surface-*`, `on-surface-*`, `primary-*`, `outline-*`) plus a typographic scale (`text-body-md`, `text-label-sm`, `text-title-md`, `text-display-md`) and `rounded-btn` / `rounded-card`.
-2. **Component classes** in `src/index.css` under `@layer components` — `.card`, `.btn-primary`, `.input-field`, `.textarea-field`, `.nav-item`, `.status-dot-{healthy,warning,error}`, `.badge-*`, `.log-stream`, `.glass-panel`.
+1. `src/styles/fonts/roboto-flex.css` — Roboto Flex **self-hosted** (latin +
+   latin-ext woff2, OFL). No Google Fonts: it leaked every visitor's IP to Google
+   and needs third-party CSP entries.
+2. `src/styles/tasarim/tokens.css`, `bundle.css` — **generated, do not edit**.
+   `npm run tasarim:al [pack-path]` regenerates them plus `src/lib/ikonlar.js`;
+   the script strips the `@import` and refuses SVGs with anything but drawing
+   elements/geometry attributes.
+3. `src/styles/hc-ek.css` — what the pack lacks: shell layout, the handoff's
+   responsive rules (tablet 600–839, mobile <600), skeletons, the "Tüm araçlar"
+   `<dialog>`, focus fixes (segment ring was clipped; forced-colors mode lost focus).
+4. `src/index.css` + `tailwind.config.js` — legacy classes (`.card`, `.btn-primary`,
+   `.input-field`…) and Tailwind colours are **bound to the tokens**.
 
-Existing components mix these with inline `style={{ color: '#1a1d2e' }}` hex literals. Match the surrounding file rather than normalizing.
+Rules that bite:
 
-`DESIGN.md` describes a **dark** "Atmospheric Precision" theme that no longer matches the app — the UI switched to a light theme (`#f0f2f7` background) in commit `d486253` and the document was never updated. Treat `index.css` and `tailwind.config.js` as the source of truth for visual decisions.
+- New code uses `hc-*` classes and `var(--token)` only. `tests/tasarim.test.mjs`
+  fails on any hex/rgba in shell, `ui/`, `GenelBakis.jsx`, `hc-ek.css` — and in
+  legacy tools outside three deliberate exceptions: dark terminal/remote frames
+  (SSH, RDP, FTP waiting area, `RemoteWindowFrame`), Hazır Yanıtlar category
+  colours (user data in the DB, hex + alpha concatenation), Site Hızı chart series.
+- Never build alpha by appending hex digits (`${renk}30`): with tokens that is
+  `var(--error)30`, invalid CSS the browser drops silently. Use `saydam()` /
+  `metinRengi()` from `lib/renk.js`.
+- SVG presentation attributes (`stroke="…"`, `fill={…}`) do **not** resolve
+  `var()`. Put colours in `style={{ stroke: … }}`.
+- `.hc-shell`, `__main`, `__scroll` are `position: relative` on purpose: visually
+  hidden a11y text is `position:absolute` and otherwise extends the document past
+  100dvh — on mobile the whole page scrolled and the bottom nav moved.
+- Status words are fixed (Sağlıklı, Geçerli, Erişilebilir, Temiz, Sorun, Dikkat,
+  Bekliyor/Ölçülmedi) and every status chip carries word + icon.
+
+`DESIGN.md` (dark "Atmospheric Precision") is obsolete; the Tonal pack is the source of truth.
 
 ### Ortam bayrağı
 

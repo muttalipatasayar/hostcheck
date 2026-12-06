@@ -6,79 +6,95 @@ export default {
   ],
   theme: {
     extend: {
+      // HostCheck Tonal: renkler token'lardan (src/styles/tasarim/tokens.css).
+      // Anahtar adları eski araçlar kırılmasın diye korundu; değerler Tonal
+      // karşılıklarına bağlandı. Not: CSS değişkeni olan renklerde Tailwind'in
+      // opaklık kısaltması (bg-primary/10) çalışmaz — kodda kullanılmıyor.
       colors: {
         surface: {
-          DEFAULT: '#f0f2f7',
-          lowest:  '#eaedf5',
-          low:     '#ffffff',
-          high:    '#f2f4fa',
-          highest: '#e8eaf3',
-          variant: '#f0f2f8',
+          DEFAULT: 'var(--surface)',
+          lowest:  'var(--surface-container-low)',
+          low:     'var(--surface-card)',
+          high:    'var(--surface-container)',
+          highest: 'var(--surface-container-high)',
+          variant: 'var(--surface-container)',
         },
         primary: {
-          DEFAULT:   '#3b7eff',
-          container: '#2563eb',
-          fixed:     '#dbeafe',
-          'fixed-dim': '#3b7eff',
-          on:        '#ffffff',
+          DEFAULT:   'var(--primary)',
+          container: 'var(--primary-hover)',
+          fixed:     'var(--primary-container)',
+          'fixed-dim': 'var(--primary)',
+          on:        'var(--on-primary)',
         },
         secondary: {
-          DEFAULT:   '#4a6cf7',
-          container: '#1e40af',
-          on:        '#ffffff',
+          DEFAULT:   'var(--primary-hover)',
+          container: 'var(--secondary-container)',
+          on:        'var(--on-primary)',
         },
         tertiary: {
-          DEFAULT:   '#f59e0b',
-          container: '#fef3c7',
-          on:        '#78350f',
+          DEFAULT:   'var(--warning)',
+          container: 'var(--warning-container)',
+          on:        'var(--on-warning-container)',
         },
         error: {
-          DEFAULT:   '#ef4444',
-          container: '#fee2e2',
-          on:        '#7f1d1d',
+          DEFAULT:   'var(--error)',
+          container: 'var(--error-container)',
+          on:        'var(--on-error-container)',
+        },
+        success: {
+          DEFAULT:   'var(--success)',
+          container: 'var(--success-container)',
+          on:        'var(--on-success-container)',
         },
         'on-surface': {
-          DEFAULT: '#1a1d2e',
-          variant: '#4a5068',
+          DEFAULT: 'var(--on-surface)',
+          variant: 'var(--on-surface-variant)',
         },
         outline: {
-          DEFAULT: '#6b7388',
-          variant: '#9da5be',
+          DEFAULT: 'var(--outline)',
+          variant: 'var(--outline-variant)',
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans: ['var(--font-sans)'],
+        // Uzak yazı tipi yok: sistemin eş aralıklı yazısı
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', '"Liberation Mono"', 'monospace'],
       },
+      // Ölçek Tonal ile hizalı. Eskiden label-sm 11px, label-md 12px idi;
+      // tasarım "gövde metni hiçbir ekranda 14px'in altına inmez" diyor.
+      // En küçük boyut 13px (overline / nav-label ile aynı).
       fontSize: {
-        'display-md':   ['2.75rem', { lineHeight:'1.2',  letterSpacing:'-0.02em' }],
-        'headline-lg':  ['2rem',    { lineHeight:'1.25', letterSpacing:'-0.015em' }],
-        'headline-md':  ['1.75rem', { lineHeight:'1.3',  letterSpacing:'-0.01em' }],
-        'title-lg':     ['1.375rem',{ lineHeight:'1.4' }],
-        'title-md':     ['1rem',    { lineHeight:'1.5',  fontWeight:'500' }],
-        'body-md':      ['0.875rem',{ lineHeight:'1.5' }],
-        'body-sm':      ['0.8125rem',{lineHeight:'1.5' }],
-        'label-md':     ['0.75rem', { lineHeight:'1.4',  letterSpacing:'0.01em' }],
-        'label-sm':     ['0.6875rem',{lineHeight:'1.4',  letterSpacing:'0.01em' }],
+        'display-md':   ['36px', { lineHeight: '44px' }],
+        'headline-lg':  ['32px', { lineHeight: '40px' }],
+        'headline-md':  ['30px', { lineHeight: '36px' }],
+        'title-lg':     ['22px', { lineHeight: '28px' }],
+        'title-md':     ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'body-md':      ['15px', { lineHeight: '23px' }],
+        'body-sm':      ['14px', { lineHeight: '20px' }],
+        'label-md':     ['14px', { lineHeight: '20px' }],
+        'label-sm':     ['13px', { lineHeight: '18px' }],
       },
       borderRadius: {
-        'btn':  '0.375rem',
-        'card': '0.75rem',
-        'xl':   '1rem',
-        '2xl':  '1.5rem',
+        'btn':  'var(--radius-12)',
+        'card': 'var(--radius-24)',
+        'xl':   'var(--radius-16)',
+        '2xl':  'var(--radius-24)',
       },
+      // Tonal'da gölge yok (tek gölge odak halkası). Adlar korunuyor ki eski
+      // sınıflar derlensin; hepsi yüzey ayrımını zemin tonuna bırakıyor.
       boxShadow: {
-        'ambient':       '0 2px 16px rgba(0,6,30,0.06)',
-        'ambient-lg':    '0 8px 32px rgba(0,6,30,0.08)',
-        'primary-glow':  '0 0 12px rgba(59,127,255,0.25)',
-        'float':         '0 8px 32px rgba(0,6,30,0.10)',
-        'card':          '0 1px 4px rgba(0,6,30,0.07)',
+        'ambient':       'none',
+        'ambient-lg':    'none',
+        'primary-glow':  'none',
+        'float':         'none',
+        'card':          'none',
+        'focus':         'var(--shadow-focus)',
       },
       backdropBlur: { glass: '24px' },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4,0,0.6,1) infinite',
         'fade-in':    'fadeIn 0.2s ease-out',
-        'slide-up':   'slideUp 0.25s ease-out',
+        'slide-up':   'slideUp 0.2s ease-out',
         'glow-pulse': 'glowPulse 2s ease-in-out infinite',
       },
       keyframes: {

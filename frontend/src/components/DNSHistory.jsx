@@ -33,8 +33,8 @@ export default function DNSHistory() {
     <div className="p-6 max-w-4xl mx-auto">
       {/* Başlık */}
       <div className="mb-8">
-        <h1 className="text-2xl font-bold mb-1" style={{ color: '#1a1d2e' }}>DNS History</h1>
-        <p className="text-sm" style={{ color: '#6b7388' }}>
+        <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--on-surface)' }}>DNS History</h1>
+        <p className="text-sm" style={{ color: 'var(--on-surface-variant)' }}>
           Alan adı kayıt tarihi, registrar bilgisi ve NS sunucu geçmişi
         </p>
       </div>
@@ -46,13 +46,13 @@ export default function DNSHistory() {
           disabled={loading || !target.trim()}
           autoFocus
           className="px-5 py-2.5 rounded-btn text-sm font-medium transition-opacity disabled:opacity-50 flex items-center gap-2"
-          style={{ background: '#3b7eff', color: '#002e6a' }}
+          style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
         >
           <Search className="w-4 h-4" />
           {loading ? 'Sorgulanıyor…' : target.trim() ? `${target.trim()} geçmişini sorgula` : 'Sorgula'}
         </button>
         {!target.trim() && (
-          <p className="text-sm" style={{ color: '#9da5be' }}>
+          <p className="text-sm" style={{ color: 'var(--on-surface-variant)' }}>
             Üstteki hedef çubuğuna bir alan adı yazın.
           </p>
         )}
@@ -62,7 +62,7 @@ export default function DNSHistory() {
       {error && (
         <div
           className="flex items-center gap-3 px-4 py-3 rounded-card mb-6 text-sm"
-          style={{ background: 'rgba(255, 180, 171, 0.1)', border: '1px solid rgba(255,180,171,0.2)', color: '#ffb4ab' }}
+          style={{ background: 'var(--error-row)', border: '1px solid var(--error-border)', color: 'var(--error-strong)' }}
         >
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           {error}
@@ -81,21 +81,21 @@ function ResultPanel({ data }) {
       {/* Domain header */}
       <div
         className="px-5 py-4 rounded-card flex items-center gap-3"
-        style={{ background: '#ffffff', border: '1px solid rgba(0,6,30,0.09)' }}
+        style={{ background: 'var(--surface-card)', border: '1px solid var(--border-card)' }}
       >
         <div
           className="w-9 h-9 rounded-btn flex items-center justify-center flex-shrink-0"
-          style={{ background: 'rgba(59,127,255,0.09)' }}
+          style={{ background: 'var(--secondary-container)' }}
         >
-          <Server className="w-4 h-4" style={{ color: '#3b7eff' }} />
+          <Server className="w-4 h-4" style={{ color: 'var(--primary)' }} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-base truncate" style={{ color: '#1a1d2e' }}>{data.domain}</p>
-          <p className="text-xs" style={{ color: '#6b7388' }}>{data.message}</p>
+          <p className="font-semibold text-base truncate" style={{ color: 'var(--on-surface)' }}>{data.domain}</p>
+          <p className="text-xs" style={{ color: 'var(--on-surface-variant)' }}>{data.message}</p>
         </div>
         {data.has_api_key
-          ? <span className="text-xs px-2 py-0.5 rounded" style={{ background: 'rgba(177,198,249,0.1)', color: '#4a6cf7' }}>SecurityTrails</span>
-          : <span className="text-xs px-2 py-0.5 rounded" style={{ background: 'rgba(0,6,30,0.09)', color: '#6b7388' }}>Temel mod</span>
+          ? <span className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--secondary-container)', color: 'var(--primary)' }}>SecurityTrails</span>
+          : <span className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}>Temel mod</span>
         }
       </div>
 
@@ -105,19 +105,19 @@ function ResultPanel({ data }) {
           icon={<Clock className="w-4 h-4" />}
           label="İlk Kayıt"
           value={data.created_at ?? '—'}
-          color="#4a6cf7"
+          color="var(--primary)"
         />
         <InfoCard
           icon={<Shield className="w-4 h-4" />}
           label="Bitiş Tarihi"
           value={data.expires_at ?? '—'}
-          color="#4a6cf7"
+          color="var(--primary)"
         />
         <InfoCard
           icon={<Building2 className="w-4 h-4" />}
           label="Registrar"
           value={data.registrar ?? '—'}
-          color="#4a6cf7"
+          color="var(--primary)"
           truncate
         />
       </div>
@@ -130,7 +130,7 @@ function ResultPanel({ data }) {
               <span
                 key={i}
                 className="text-xs px-3 py-1.5 rounded-btn font-mono"
-                style={{ background: 'rgba(177,198,249,0.1)', color: '#4a6cf7', border: '1px solid rgba(177,198,249,0.15)' }}
+                style={{ background: 'var(--secondary-container)', color: 'var(--primary)', border: '1px solid var(--outline-variant)' }}
               >
                 {ns}
               </span>
@@ -145,7 +145,7 @@ function ResultPanel({ data }) {
           {!data.has_api_key && (
             <div
               className="flex items-center gap-2 text-xs px-3 py-2 rounded mb-3"
-              style={{ background: 'rgba(0,6,30,0.09)', color: '#6b7388' }}
+              style={{ background: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
             >
               <Info className="w-3.5 h-3.5 flex-shrink-0" />
               Tam NS geçmişi için SecurityTrails API anahtarı gereklidir. Şu an yalnızca mevcut NS gösteriliyor.
@@ -166,15 +166,15 @@ function InfoCard({ icon, label, value, color, truncate }) {
   return (
     <div
       className="px-4 py-3 rounded-card flex flex-col gap-1"
-      style={{ background: '#ffffff', border: '1px solid rgba(0,6,30,0.09)' }}
+      style={{ background: 'var(--surface-card)', border: '1px solid var(--border-card)' }}
     >
-      <div className="flex items-center gap-1.5 text-xs mb-0.5" style={{ color: '#6b7388' }}>
+      <div className="flex items-center gap-1.5 text-xs mb-0.5" style={{ color: 'var(--on-surface-variant)' }}>
         <span style={{ color }}>{icon}</span>
         {label}
       </div>
       <p
         className={`text-sm font-medium ${truncate ? 'truncate' : ''}`}
-        style={{ color: '#1a1d2e' }}
+        style={{ color: 'var(--on-surface)' }}
         title={truncate ? value : undefined}
       >
         {value}
@@ -187,11 +187,11 @@ function Section({ title, icon, children }) {
   return (
     <div
       className="px-5 py-4 rounded-card"
-      style={{ background: '#ffffff', border: '1px solid rgba(0,6,30,0.09)' }}
+      style={{ background: 'var(--surface-card)', border: '1px solid var(--border-card)' }}
     >
       <div className="flex items-center gap-2 mb-3">
-        <span style={{ color: '#3b7eff' }}>{icon}</span>
-        <h2 className="text-sm font-semibold" style={{ color: '#1a1d2e' }}>{title}</h2>
+        <span style={{ color: 'var(--primary)' }}>{icon}</span>
+        <h2 className="text-sm font-semibold" style={{ color: 'var(--on-surface)' }}>{title}</h2>
       </div>
       {children}
     </div>
@@ -208,31 +208,31 @@ function NSEntry({ entry, isLast }) {
         <div
           className="w-3 h-3 rounded-full flex-shrink-0 mt-1"
           style={{
-            background: entry.is_current ? '#4a6cf7' : 'rgba(66,71,84,0.6)',
-            border: entry.is_current ? '2px solid rgba(177,198,249,0.4)' : '2px solid rgba(0,6,30,0.12)',
+            background: entry.is_current ? 'var(--primary)' : 'var(--outline)',
+            border: entry.is_current ? '2px solid var(--primary)' : '2px solid var(--border-card)',
           }}
         />
         {!isLast && (
-          <div className="flex-1 w-px mt-1" style={{ background: 'rgba(0,6,30,0.12)', minHeight: 16 }} />
+          <div className="flex-1 w-px mt-1" style={{ background: 'var(--surface-container-high)', minHeight: 16 }} />
         )}
       </div>
 
       {/* Content */}
       <div className="flex-1 pb-4">
         <div className="flex items-center gap-2 flex-wrap mb-1.5">
-          <span className="text-xs" style={{ color: '#6b7388' }}>
+          <span className="text-xs" style={{ color: 'var(--on-surface-variant)' }}>
             {entry.first_seen} — {entry.last_seen}
           </span>
           {entry.is_current && (
             <span
               className="text-xs px-1.5 py-0.5 rounded"
-              style={{ background: 'rgba(177,198,249,0.12)', color: '#4a6cf7' }}
+              style={{ background: 'var(--primary-container)', color: 'var(--primary)' }}
             >
               Güncel
             </span>
           )}
           {entry.organizations.length > 0 && (
-            <span className="text-xs" style={{ color: '#6b7388' }}>
+            <span className="text-xs" style={{ color: 'var(--on-surface-variant)' }}>
               · {entry.organizations.join(', ')}
             </span>
           )}
@@ -244,7 +244,7 @@ function NSEntry({ entry, isLast }) {
             <span
               key={i}
               className="text-xs font-mono px-2 py-1 rounded inline-block w-fit"
-              style={{ background: 'rgba(0,6,30,0.09)', color: '#c4c7cf' }}
+              style={{ background: 'var(--surface-container-high)', color: 'var(--on-surface-variant)' }}
             >
               {ns}
             </span>
@@ -253,7 +253,7 @@ function NSEntry({ entry, isLast }) {
             <button
               onClick={() => setExpanded(v => !v)}
               className="flex items-center gap-1 text-xs mt-0.5 w-fit"
-              style={{ color: '#6b7388' }}
+              style={{ color: 'var(--on-surface-variant)' }}
             >
               {expanded
                 ? <><ChevronUp className="w-3 h-3" /> Gizle</>

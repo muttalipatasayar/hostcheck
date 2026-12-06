@@ -1,124 +1,100 @@
 import { useState } from 'react'
-import { Search, Play, Filter } from 'lucide-react'
+import Ikon from '../ui/Ikon'
+import SistemDurumu from './SistemDurumu'
+import YoneticiDugmesi from './YoneticiDugmesi'
 import { useTarget } from '../../context/TargetContext'
 import { getTool } from '../../lib/tools'
 
-// Kalıcı hedef çubuğu — sabit yükseklikte bir kabuk bölgesi; gizlenmez,
-// bağlama göre İÇERİĞİ değişir (gizle/göster layout zıplatır):
-// - target:'domain' araçlar → hedef girişi + Çalıştır
-// - target:'host' (SSH/RDP) → hedef girişi; bağlantı formuna tek yönlü ön-doldurulur
-// - target:'none' (Hazır Yanıtlar) → yerel filtre; sorgu tetiklemez
-// - target:'gizli' → çubuk boş kalır (kendi arama alanı olan araçlar için)
+// Kalıcı üst çubuk: SearchBar + SystemStatus + Yönetici Girişi.
 //
-// Görünürlük: ikon, girdi ve düğme TEK bir çerçevenin içindedir. Daha önce
-// girdi `bg-transparent` idi ve beyaz çubuğun üstünde gövdesiz duruyordu;
-// büyüteç de bir sınırın dışında kaldığı için süs gibi okunuyordu.
-const FIELD_MAX = 720
-
-// Odakta alan "yükselir": dolgu beyaza döner, kenarlık mavileşir, halka çıkar.
-function fieldStyle(focused) {
-  return {
-    height: 40,
-    maxWidth: FIELD_MAX,
-    background: focused ? '#ffffff' : '#f0f2f8',
-    border: `1px solid ${focused ? 'rgba(59,127,255,0.45)' : 'rgba(0,6,30,0.10)'}`,
-    borderRadius: 10,
-    boxShadow: focused ? '0 0 0 3px rgba(59,127,255,0.10)' : 'none',
-    transition: 'background 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
-  }
+// Arama çubuğu gizlenmez, bağlama göre İÇERİĞİ değişir (gizle/göster layout
+// zıplatır):
+// - target:'domain' → hedef girişi + "Kontrol et" (Enter ile aynı iş)
+// - target:'host'   (SSH/RDP/FTP) → hedef bağlantı formuna tek yönlü ön-doldurulur
+// - target:'none'   (Hazır Yanıtlar) → yerel filtre; sorgu tetiklemez
+//
+// Her modda görünmez ama gerçek bir <label> var — placeholder etiket değildir.
+const MOD = {
+  domain: { etiket: 'Alan adı veya IP adresi', yer: 'example.com veya IP adresi' },
+  host:   { etiket: 'Sunucu adresi', yer: 'Sunucu adı veya IP adresi' },
+  none:   { etiket: 'Yanıtlarda ara', yer: 'Yanıtlarda ara — başlık, içerik veya kategori' },
 }
 
-export default function TargetBar({ view }) {
-  const { target, setTarget, commitTarget, filter, setFilter } = useTarget()
-  const [focused, setFocused] = useState(false)
-  const arac = getTool(view)
-  const mode = arac?.target ?? 'none'
+// Alan adı en çok 253 karakter (RFC 1035). Sunucu tarafı yine doğruluyor;
+// bu sınır yalnızca yapıştırılan dev bir metnin çubuğu kilitlemesini önler.
+const AZAMI = 253
 
-  const focusProps = {
-    onFocus: () => setFocused(true),
-    onBlur: () => setFocused(false),
+// Masaüstünde açılışta odak arama kutusunda; mobilde klavye ekranın yarısını
+// kaplayacağı için kendiliğinden açılmaz.
+const otomatikOdak = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(min-width: 600px)').matches
+
+export default function TargetBar({ view }) {
+  const { target, setTarget, commitTarget, filter, setFilter, mesgul } = useTarget()
+  const [odak] = useState(otomatikOdak)
+  const mod = getTool(view)?.target ?? 'none'
+  const m = MOD[mod] || MOD.none
+
+  const gonder = (e) => {
+    e.preventDefault()
+    if (mod === 'domain' && target.trim() && !mesgul) commitTarget()
+  }
+
+  const ortak = {
+    id: 'target-bar-input',
+    className: 'hc-search__input',
+    placeholder: m.yer,
+    autoFocus: odak,
+    autoComplete: 'off',
+    autoCorrect: 'off',
+    autoCapitalize: 'none',
+    spellCheck: false,
   }
 
   return (
-    <div
-      className="flex-shrink-0 flex items-center px-8"
-      style={{ height: 64, background: '#ffffff', borderBottom: '1px solid rgba(0,6,30,0.09)' }}
-    >
-      {mode === 'gizli' ? null : mode === 'none' ? (
-        <div
-          className="flex items-center gap-2.5 w-full pl-3.5 pr-2"
-          style={fieldStyle(focused)}
-        >
-          <Filter className="w-4 h-4 flex-shrink-0" style={{ color: '#6b7388' }} />
-          <input
-            id="target-bar-input"
-            type="text"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Yanıtlarda ara — başlık, içerik veya kategori"
-            className="flex-1 min-w-0 bg-transparent outline-none text-body-md"
-            style={{ color: '#1a1d2e', caretColor: '#2d6be4' }}
-            {...focusProps}
-          />
-          {filter && (
-            <button
-              onClick={() => setFilter('')}
-              className="flex-shrink-0 px-2 py-1 rounded text-label-sm hover:opacity-70"
-              style={{ color: '#6b7388' }}
-            >
-              Temizle
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="flex items-center gap-3 w-full" style={{ maxWidth: FIELD_MAX }}>
-          <div
-            className="flex items-center gap-2.5 w-full pl-3.5 pr-1.5"
-            style={fieldStyle(focused)}
-          >
-            <Search className="w-4 h-4 flex-shrink-0" style={{ color: '#6b7388' }} />
-            <input
-              id="target-bar-input"
-              type="text"
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && target.trim()) commitTarget() }}
-              placeholder="example.com veya IP adresi"
-              className="flex-1 min-w-0 bg-transparent outline-none text-body-md font-mono"
-              style={{ color: '#1a1d2e', caretColor: '#2d6be4' }}
-              autoFocus
-              {...focusProps}
-            />
-            {mode === 'domain' && (
-              <button
-                onClick={commitTarget}
-                disabled={!target.trim()}
-                className="flex items-center gap-1.5 flex-shrink-0 font-medium text-white transition-all duration-200"
-                style={{
-                  height: 30,
-                  padding: '0 14px',
-                  borderRadius: 7,
-                  fontSize: '0.8125rem',
-                  background: target.trim()
-                    ? 'linear-gradient(135deg, #4d8eff 0%, #2563eb 100%)'
-                    : 'rgba(0,6,30,0.10)',
-                  color: target.trim() ? '#ffffff' : '#9da5be',
-                  cursor: target.trim() ? 'pointer' : 'not-allowed',
-                }}
-              >
-                <Play className="w-3 h-3" />
-                Çalıştır
+    <header className="hc-topbar">
+      <form className="hc-search" role="search" aria-label={m.etiket} onSubmit={gonder}>
+        <Ikon ad="search" />
+        <label htmlFor="target-bar-input" className="hc-visually-hidden">{m.etiket}</label>
+
+        {mod === 'none' ? (
+          <>
+            <input {...ortak} type="search" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            {filter && (
+              <button type="button" className="hc-btn hc-btn--outlined" onClick={() => setFilter('')}>
+                Temizle
               </button>
             )}
-          </div>
-
-          {mode === 'host' && (
-            <span className="text-label-sm flex-shrink-0 whitespace-nowrap" style={{ color: '#9da5be' }}>
-              Bağlantı formuna ön-doldurulur
-            </span>
-          )}
-        </div>
-      )}
-    </div>
+          </>
+        ) : (
+          <>
+            <input
+              {...ortak}
+              type="text"
+              inputMode="url"
+              enterKeyHint={mod === 'domain' ? 'go' : 'done'}
+              maxLength={AZAMI}
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+            {mod === 'domain' && (
+              <button
+                type="submit"
+                className="hc-btn hc-btn--filled hc-search__btn"
+                disabled={!target.trim() || mesgul}
+              >
+                <Ikon ad="play" kucuk />
+                <span className="hc-search__btn-etiket">{mesgul ? 'Kontrol ediliyor…' : 'Kontrol et'}</span>
+              </button>
+            )}
+            {mod === 'host' && (
+              <span className="hc-search__ipucu">Bağlantı formuna ön-doldurulur</span>
+            )}
+          </>
+        )}
+      </form>
+      <SistemDurumu />
+      <YoneticiDugmesi />
+    </header>
   )
 }

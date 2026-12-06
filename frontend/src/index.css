@@ -13,12 +13,14 @@
     padding: 0;
   }
 
+  /* Zemin, metin ve yazı tipi HostCheck Tonal token'larından
+     (styles/tasarim/tokens.css). Gövde metni en az body-md (15px). */
   body {
-    background-color: #f0f2f7;
-    color: #1a1d2e;
-    font-family: 'Inter', system-ui, sans-serif;
-    font-size: 0.875rem;
-    line-height: 1.5;
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 23px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -33,17 +35,17 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #cbd0e0;
+    background: var(--outline-variant);
     border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #9da5be;
+    background: var(--outline);
   }
 
   ::selection {
-    background: rgba(59, 127, 255, 0.15);
-    color: #1a1d2e;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
   }
 }
 
@@ -53,10 +55,12 @@
      kullanılıyor: fareyle tıklamada halka çıkmaz, yalnızca klavye/erişilebilirlik
      gezinmesinde görünür. */
   :where(button, a, input, textarea, select, [tabindex]):focus-visible {
-    outline: 2px solid #3b7eff;
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
     border-radius: 0.375rem;
   }
+  /* Arama kutusunda halkayı hap çizer (.hc-search:focus-within) — içte ikinci bir çerçeve olmasın */
+  .hc-search__input:focus-visible { outline: none; }
 
   /* Hareket azaltma tercihi — animasyonlar vestibüler rahatsızlık yapabiliyor */
   @media (prefers-reduced-motion: reduce) {
@@ -69,98 +73,93 @@
 }
 
 @layer components {
+  /* Eski araçların sınıfları — HostCheck Tonal karşılıklarına bağlandı:
+     .btn-primary ≈ hc-btn--filled, .btn-secondary ≈ hc-btn--outlined,
+     .input-field ≈ hc-search zemini, .card ≈ hc-card. Gradyan ve gölge yok
+     (tasarımda tek gölge odak halkası). Yeni kod doğrudan hc-* kullanır. */
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-btn font-medium text-white text-body-md transition-all duration-200;
-    background: linear-gradient(135deg, #4d8eff 0%, #2563eb 100%);
+    @apply inline-flex items-center justify-center gap-2 px-5 font-semibold text-body-md transition-colors duration-150;
+    min-height: var(--size-control-md);
+    border-radius: var(--radius-full);
+    background: var(--primary);
+    color: var(--on-primary);
   }
 
   .btn-primary:hover {
-    filter: brightness(1.08);
-    box-shadow: 0 4px 16px rgba(37,99,235,0.3);
+    background: var(--primary-hover);
   }
 
   .btn-primary:disabled {
-    @apply opacity-50 cursor-not-allowed;
-    box-shadow: none;
+    opacity: .38;
+    cursor: not-allowed;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-btn font-medium text-body-md transition-all duration-200;
-    background: #ffffff;
-    border: 1px solid rgba(0,6,30,0.12);
-    color: #4a5068;
+    @apply inline-flex items-center justify-center gap-2 px-5 font-semibold text-body-md transition-colors duration-150;
+    min-height: var(--size-control-md);
+    border-radius: var(--radius-full);
+    background: transparent;
+    border: 1px solid var(--outline);
+    color: var(--primary-hover);
   }
 
   .btn-secondary:hover {
-    background: #f4f5fb;
-    color: #1a1d2e;
-    border-color: rgba(0,6,30,0.18);
+    background: var(--secondary-container);
   }
 
   .btn-secondary:disabled {
-    @apply opacity-50 cursor-not-allowed;
+    opacity: .38;
+    cursor: not-allowed;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center gap-2 px-3 py-1.5 rounded-btn text-body-md transition-all duration-150;
-    color: #6b7388;
+    @apply inline-flex items-center gap-2 px-3 py-1.5 text-body-md transition-colors duration-150;
+    border-radius: var(--radius-full);
+    color: var(--on-surface-variant);
   }
 
   .btn-ghost:hover {
-    background: rgba(0,6,30,0.05);
-    color: #1a1d2e;
+    background: var(--surface-container);
+    color: var(--on-surface);
   }
 
   .input-field {
-    @apply w-full px-3 py-2.5 rounded-btn text-body-md transition-all duration-150 outline-none;
-    background: #f0f2f8;
-    border: 1px solid rgba(0,6,30,0.08);
-    color: #1a1d2e;
+    @apply w-full px-4 py-2.5 text-body-md transition-shadow duration-150 outline-none;
+    min-height: var(--size-control-md);
+    border-radius: var(--radius-12);
+    background: var(--surface-container-high);
+    border: 1px solid transparent;
+    color: var(--on-surface);
   }
 
   .input-field::placeholder {
-    color: #9da5be;
+    color: var(--on-surface-variant);
   }
 
   .input-field:focus {
-    border-color: rgba(59,127,255,0.4);
-    box-shadow: 0 0 0 3px rgba(59,127,255,0.08);
+    box-shadow: var(--shadow-focus);
   }
 
   .card {
-    @apply rounded-card;
-    background: #ffffff;
-    border: 1px solid rgba(0,6,30,0.07);
+    border-radius: var(--radius-24);
+    background: var(--surface-card);
+    border: 1px solid var(--border-card);
   }
 
   .card-elevated {
-    @apply rounded-card;
-    background: #ffffff;
-    box-shadow: 0 2px 12px rgba(0,6,30,0.07);
+    border-radius: var(--radius-24);
+    background: var(--surface-card);
+    border: 1px solid var(--border-card);
   }
 
   .status-dot {
     @apply inline-block w-2 h-2 rounded-full;
   }
 
-  .status-dot-healthy {
-    background: #22c55e;
-    box-shadow: 0 0 6px rgba(34,197,94,0.4);
-  }
-
-  .status-dot-warning {
-    background: #f59e0b;
-    box-shadow: 0 0 6px rgba(245,158,11,0.4);
-  }
-
-  .status-dot-error {
-    background: #ef4444;
-    box-shadow: 0 0 6px rgba(239,68,68,0.5);
-  }
-
-  .status-dot-pending {
-    background: #9da5be;
-  }
+  .status-dot-healthy { background: var(--success); }
+  .status-dot-warning { background: var(--warning); }
+  .status-dot-error   { background: var(--error); }
+  .status-dot-pending { background: var(--outline); }
 
   /* Terminal/log area — stays dark for readability */
   .log-stream {
@@ -179,96 +178,93 @@
     position: absolute;
     left: 0; top: 0; bottom: 0;
     width: 2px;
-    background: #3b7eff;
-    box-shadow: 0 0 8px rgba(59,127,255,0.4);
+    background: var(--primary);
   }
 
   .ghost-border {
-    border: 1px solid rgba(0,6,30,0.07);
+    border: 1px solid var(--border-card);
   }
 
   .glass-panel {
-    background: rgba(255,255,255,0.88);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    border: 1px solid rgba(0,6,30,0.08);
+    background: var(--surface-card);
+    border: 1px solid var(--border-card);
   }
 
   .nav-item {
-    @apply flex items-center gap-3 px-3 py-2.5 rounded-btn text-body-md transition-all duration-150 cursor-pointer;
-    color: #6b7388;
+    @apply flex items-center gap-3 px-3 py-2.5 text-body-md transition-colors duration-150 cursor-pointer;
+    border-radius: var(--radius-full);
+    color: var(--on-surface-variant);
   }
 
   .nav-item:hover {
-    background: rgba(0,6,30,0.04);
-    color: #1a1d2e;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
   }
 
   .nav-item-active {
-    background: rgba(37,99,235,0.09);
-    color: #2563eb;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
   }
 
   .badge {
-    @apply inline-flex items-center px-2 py-0.5 rounded text-label-sm font-medium;
+    @apply inline-flex items-center px-2 py-0.5 text-label-sm font-semibold;
+    border-radius: var(--radius-8);
   }
 
-  .badge-critical { background: rgba(239,68,68,0.1);   color: #dc2626; }
-  .badge-high     { background: rgba(245,158,11,0.1);  color: #d97706; }
-  .badge-medium   { background: rgba(59,127,255,0.1);  color: #2563eb; }
-  .badge-low      { background: rgba(0,6,30,0.05);     color: #6b7388; }
-  .badge-open     { background: rgba(59,127,255,0.1);  color: #2563eb; }
-  .badge-in_progress { background: rgba(245,158,11,0.1); color: #d97706; }
-  .badge-resolved { background: rgba(34,197,94,0.1);   color: #16a34a; }
-  .badge-closed   { background: rgba(0,6,30,0.05);     color: #6b7388; }
+  .badge-critical    { background: var(--error-container);   color: var(--error-strong); }
+  .badge-high        { background: var(--warning-container); color: var(--on-warning-container); }
+  .badge-medium      { background: var(--primary-container); color: var(--on-primary-container); }
+  .badge-low         { background: var(--surface-container); color: var(--on-surface-variant); }
+  .badge-open        { background: var(--primary-container); color: var(--on-primary-container); }
+  .badge-in_progress { background: var(--warning-container); color: var(--on-warning-container); }
+  .badge-resolved    { background: var(--success-container); color: var(--on-success-container); }
+  .badge-closed      { background: var(--surface-container); color: var(--on-surface-variant); }
 
   .tonal-divider {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(0,6,30,0.1), transparent);
+    background: var(--border-card);
   }
 
   .check-row {
     @apply flex items-start gap-3 py-3 px-4;
-    transition: background 150ms ease;
+    transition: background-color 150ms ease-out;
   }
 
   .check-row:hover {
-    background: rgba(0,6,30,0.02);
+    background: var(--surface-container-low);
   }
 
   .spinner {
     @apply inline-block w-4 h-4 rounded-full border-2 border-transparent animate-spin;
-    border-top-color: #3b7eff;
+    border-top-color: var(--primary);
   }
 
   .textarea-field {
-    @apply w-full px-3 py-2.5 rounded-btn text-body-md outline-none resize-none transition-all duration-150;
-    background: #f0f2f8;
-    color: #1a1d2e;
-    border: 1px solid rgba(0,6,30,0.08);
+    @apply w-full px-4 py-2.5 text-body-md outline-none resize-none transition-shadow duration-150;
+    border-radius: var(--radius-12);
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    border: 1px solid transparent;
     min-height: 100px;
   }
 
   .textarea-field::placeholder {
-    color: #9da5be;
+    color: var(--on-surface-variant);
   }
 
   .textarea-field:focus {
-    border-color: rgba(59,127,255,0.4);
-    box-shadow: 0 0 0 3px rgba(59,127,255,0.08);
+    box-shadow: var(--shadow-focus);
   }
 }
 
 @layer utilities {
+  /* Gradyan metin ve parlama Tonal'da yok; sınıf adları geriye uyumluluk için */
   .text-gradient-primary {
-    background: linear-gradient(135deg, #4d8eff 0%, #2563eb 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: var(--primary);
   }
 
   .glow-primary {
-    box-shadow: 0 0 12px rgba(59,127,255,0.25);
+    box-shadow: none;
   }
 
   .fade-in        { animation: fadeIn  0.2s  ease-out; }
@@ -303,7 +299,7 @@
     top: 0 !important;
     left: 0 !important;
     right: 0 !important;
-    background: #ffffff !important;
+    background: var(--surface-card) !important;
     overflow: visible !important;
     padding: 0 !important;
   }
