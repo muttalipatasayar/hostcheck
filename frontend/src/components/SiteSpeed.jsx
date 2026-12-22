@@ -570,6 +570,13 @@ function StratejiPaneli({ v, baglanti, notlar, googleEtkin }) {
             {v.baslik && <span className="font-medium">{v.baslik} · </span>}
             {v.kaynak_sayisi} istek · {bayt(v.toplam_bayt)} · {v.dom_dugum_sayisi} DOM düğümü
           </p>
+          {v.skor == null && (
+            <p className="text-body-sm mb-2" style={{ color: 'var(--warning)', lineHeight: 1.6 }}>
+              Skor hesaplanamadı: sayfa ekrana hiç içerik çizmedi (FCP yok). Boş bir
+              hata sayfası, çöken bir betik ya da beyaz ekran olabilir — ekran
+              görüntüsüne ve son URL'e bakın.
+            </p>
+          )}
           {v.psi?.skor != null && (
             <div className="flex items-center gap-2 mb-2">
               <span className="text-label-md" style={{ color: 'var(--on-surface-variant)' }}>Google PSI resmî skoru:</span>
@@ -866,7 +873,7 @@ export default function SiteSpeed() {
                     {ad}
                     {v && (
                       <span className="font-mono font-semibold"
-                            style={{ color: SKOR_RENK[v.skor_durumu] }}>{v.skor}</span>
+                            style={{ color: SKOR_RENK[v.skor_durumu] }}>{v.skor ?? '—'}</span>
                     )}
                   </button>
                 )

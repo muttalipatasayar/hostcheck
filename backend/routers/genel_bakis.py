@@ -27,12 +27,11 @@ from pydantic import BaseModel, Field
 
 import dns_core
 from dns_core import kayit_alan_adi
-from net_validation import resolve_public_ips_async
 from rate_limiter import limiter
 from routers import blacklist as bl
 from routers.quick_check import (
-    CheckItem, do_dns_a, do_dns_mx, do_dns_ns, do_http, do_ssl, do_whois,
-    validate_domain,
+    CheckItem, _hazir, cozulemedi_http, cozulemedi_ssl, do_dns_a, do_dns_mx,
+    do_dns_ns, do_http, do_ssl, do_whois, hedef_cozulemiyor_mu, validate_domain,
 )
 
 router = APIRouter(prefix="/api/genel-bakis", tags=["genel-bakis"])
@@ -58,6 +57,7 @@ class Kart(BaseModel):
     deger: Optional[str] = None
     detay: Optional[str] = None
     arac: Optional[str] = None      # tıklanınca gidilecek aracın TOOLS id'si
+    neden: Optional[str] = None     # CheckItem.neden — müşteri metni bunu anlatır
     oncelik: int = 5                # 1 = en acil; "önce şuna bak" sıralaması
 
 
@@ -144,14 +144,33 @@ async def _blacklist_karti(domain: str) -> Kart:
             return_exceptions=True,
         )
 
-        listeli = [s for s in sonuclar
-                   if not isinstance(s, Exception) and getattr(s, "listed", False)]
+        # Blacklist aracının kendi özetiyle AYNI sözleşme (blacklist.py):
+        # error = listeli, warning = doğrulanamadı, healthy = listede değil.
+        # Eskiden burada var olmayan bir `listed` özniteliği okunuyordu;
+        # `getattr(..., False)` onu sessizce False yaptığı için kart listeli
+        # IP'yi de, yanıt vermeyen bölgeyi de "Temiz" gösteriyordu.
+        tamam = [s for s in sonuclar if not isinstance(s, Exception)]
+        listeli = [s for s in tamam if s.status == "error"]
+        dogrulanamadi = (len(sonuclar) - len(tamam)
+                         + sum(1 for s in tamam if s.status == "warning"))
         if listeli:
-            adlar = ", ".join(getattr(s, "name", "?") for s in listeli[:3])
+            adlar = ", ".join(s.name for s in listeli[:3])
             return Kart(id="blacklist", baslik="Blacklist", durum="error",
                         deger=f"{len(listeli)} listede",
                         detay=f"{ip} şu listelerde: {adlar}. E-posta teslimatı engellenir.",
                         arac="blacklist", oncelik=1)
+        if dogrulanamadi == len(sonuclar):
+            return Kart(id="blacklist", baslik="Blacklist", durum="info", neden="dogrulanamadi",
+                        deger="Kontrol edilemedi",
+                        detay=f"{ip} için listelerin hiçbiri yanıt vermedi.",
+                        arac="blacklist", oncelik=5)
+        if dogrulanamadi:
+            return Kart(id="blacklist", baslik="Blacklist", durum="warning",
+                        neden="kismen_dogrulandi", deger="Kısmen doğrulandı",
+                        detay=(f"{ip} {len(zonelar) - dogrulanamadi} listede görünmüyor; "
+                               f"{dogrulanamadi} liste yanıt vermedi — o listeler için "
+                               "sonuç bilinmiyor. Tam tarama için Blacklist aracı."),
+                        arac="blacklist", oncelik=3)
         return Kart(id="blacklist", baslik="Blacklist", durum="healthy",
                     deger="Temiz",
                     detay=f"{ip} yaygın {len(zonelar)} listede görünmüyor.",
@@ -170,7 +189,7 @@ def _karta_cevir(item: CheckItem, kart_id: str, baslik: str,
     return Kart(
         id=kart_id, baslik=baslik, durum=item.status,
         deger=item.value, detay=item.detail, arac=arac,
-        oncelik=oncelik_haritasi.get(item.status, 5),
+        oncelik=oncelik_haritasi.get(item.status, 5), neden=item.neden,
     )
 
 
@@ -179,9 +198,11 @@ def _karta_cevir(item: CheckItem, kart_id: str, baslik: str,
 async def genel_bakis(request: Request, payload: GenelBakisIstegi):
     """Bir alan adının tüm sağlık başlıklarını paralel toplar."""
     domain = validate_domain(payload.domain)
-    # Çözümleme kapısı burada; alt kontroller de kendi içinde doğruluyor ama
-    # çözülemeyen bir hedefte sekiz ayrı kontrolü boşuna başlatmayalım.
-    await resolve_public_ips_async(domain, 443)
+    # Çözümleme kapısı: özel adrese çözülen hedef 400 alır (güvenlik). HİÇ
+    # çözülemeyen hedef ise reddedilmez — süresi dolmuş/askıdaki alan adında
+    # WHOIS ve NS tam olarak görülmesi gereken bilgidir. IP gerektiren üç
+    # kontrol (SSL, HTTP, Blacklist) o durumda başlatılmaz.
+    cozulemedi = await hedef_cozulemiyor_mu(domain)
 
     # Hedefi ikiye ayır. Alt alan adını apex gibi sorgulamak yanlış alarm
     # üretiyordu: www.X'in kendi NS'i, WHOIS kaydı ve SPF/DMARC'ı yoktur ve
@@ -202,9 +223,15 @@ async def genel_bakis(request: Request, payload: GenelBakisIstegi):
                 _eposta_karti(apex),
                 # tam host: adresleme, sertifika, erişim, itibar
                 _guvenli(do_dns_a(domain), "DNS / A Kaydı"),
-                _guvenli(do_ssl(domain), "SSL Sertifika"),
-                _guvenli(do_http(domain), "HTTP Erişim"),
-                _blacklist_karti(domain),
+                (_hazir(cozulemedi_ssl()) if cozulemedi
+                 else _guvenli(do_ssl(domain), "SSL Sertifika")),
+                (_hazir(cozulemedi_http()) if cozulemedi
+                 else _guvenli(do_http(domain), "HTTP Erişim")),
+                (_hazir(Kart(id="blacklist", baslik="Blacklist", durum="info",
+                             deger="Kontrol edilemedi",
+                             detay="Alan adı çözülemediği için IP yok.",
+                             arac="blacklist", oncelik=5)) if cozulemedi
+                 else _blacklist_karti(domain)),
             ),
             timeout=_TOPLAM_TIMEOUT,
         )
@@ -256,7 +283,12 @@ async def genel_bakis(request: Request, payload: GenelBakisIstegi):
     )
     sonraki = sorunlular[0].arac if sorunlular else None
 
-    if genel == "healthy":
+    dogrulanamayan = [k.baslik for k in kartlar if k.durum == "info"]
+    if genel == "healthy" and dogrulanamayan:
+        # "Tümü sağlıklı" DENMEZ: doğrulanamayan başlık sağlıklı değil, bilinmiyor
+        ozet = (f"{domain} için kontrol edilebilen başlıklar sağlıklı; "
+                f"doğrulanamayan: {', '.join(dogrulanamayan)}.")
+    elif genel == "healthy":
         ozet = f"{domain} için tüm temel kontroller sağlıklı."
     else:
         basliklar = ", ".join(k.baslik for k in sorunlular[:3])

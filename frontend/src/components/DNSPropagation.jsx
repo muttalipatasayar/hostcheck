@@ -48,7 +48,7 @@ export default function DNSPropagation() {
     if (target.trim()) check(target.trim(), t)
   }
 
-  const overallCfg = result ? STATUS_CONFIG[result.overall] : null
+  const overallCfg = result ? (STATUS_CONFIG[result.overall] || STATUS_CONFIG.info) : null
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
@@ -161,7 +161,7 @@ export default function DNSPropagation() {
             {/* Resolver tablosu */}
             <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
               {result.results.map((r, i) => {
-                const cfg = STATUS_CONFIG[r.status]
+                const cfg = STATUS_CONFIG[r.status] || STATUS_CONFIG.info
                 return (
                   <div key={i} className="flex items-start gap-4 px-5 py-3"
                     style={{ borderBottom: '1px solid var(--border-card)' }}>

@@ -19,6 +19,7 @@ import RDPAccess from './components/RDPAccess'
 import FTPManager from './components/FTPManager'
 import IPLookup from './components/IPLookup'
 import CommandPalette from './components/shell/CommandPalette'
+import AracSiniri from './components/shell/AracSiniri'
 import { TargetProvider, useTarget } from './context/TargetContext'
 import { YoneticiProvider } from './context/YoneticiContext'
 import { HotkeyProvider, useHotkeys } from './hooks/useHotkeys'
@@ -122,7 +123,10 @@ function AppShell() {
                 kendi px-8 boşluklarıyla gelir ve hc-legacy onları hizalar. */}
             {!isKeepAliveView && (
               <div className={`animate-fade-in${view === 'genel-bakis' ? '' : ' hc-legacy'}`} key={view}>
-                {renderContent()}
+                {/* key={view}: araç değişince sınır da sıfırlanır */}
+                <AracSiniri ad={getTool(view)?.label}>
+                  {renderContent()}
+                </AracSiniri>
               </div>
             )}
 
@@ -135,7 +139,10 @@ function AppShell() {
                   className="hc-legacy"
                   style={{ display: view === id ? undefined : 'none' }}
                 >
-                  <Component />
+                  {/* Her oturum kendi sınırında: FTP çökse SSH/RDP yaşamaya devam eder */}
+                  <AracSiniri ad={getTool(id)?.label}>
+                    <Component />
+                  </AracSiniri>
                 </div>
               )
             })}

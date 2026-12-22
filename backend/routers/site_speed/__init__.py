@@ -157,9 +157,14 @@ async def _strateji_olc(domain: str, strateji: str, baglanti: dict,
     # Geçmişe yaz ve bir öncekiyle karşılaştır (yazmadan ÖNCE oku, yoksa
     # kendi kaydımızla karşılaştırırdık)
     try:
-        onceki = store.onceki(db, domain, strateji)
-        sonuc["karsilastirma"] = store.karsilastir(sonuc, onceki)
-        store.kaydet(db, domain, strateji, sonuc, motor="yerel")
+        if skor is None:
+            # Skorsuz ölçüm (sayfa içerik çizmedi) geçmişe 0 olarak yazılmaz:
+            # yazılsaydı bir sonraki ölçüm "skor 0 → 85, iyileşti" derdi.
+            sonuc["karsilastirma"] = None
+        else:
+            onceki = store.onceki(db, domain, strateji)
+            sonuc["karsilastirma"] = store.karsilastir(sonuc, onceki)
+            store.kaydet(db, domain, strateji, sonuc, motor="yerel")
         sonuc["gecmis"] = store.gecmis(db, domain, strateji, limit=20)
     except Exception:
         # Geçmiş bir kolaylık; DB sorunu ölçümü çöpe atmamalı

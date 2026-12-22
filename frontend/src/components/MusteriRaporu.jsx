@@ -3,6 +3,7 @@ import { Printer, Copy, Check, X, FileText } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { saydam } from '../lib/renk'
 import { useHotkeys } from '../hooks/useHotkeys'
+import { musteriMetni } from '../lib/musteriRaporu'
 
 // Müşteriye gidecek çıktı.
 //
@@ -16,80 +17,11 @@ const DURUM_METIN = {
   healthy: 'Sorun yok',
   warning: 'İyileştirilmeli',
   error:   'Sorunlu',
-  info:    'Bilgi',
+  // Genel Bakış'ta `info` = kontrol edilemedi; müşteriye "Bilgi" yanıltıcıydı
+  info:    'Doğrulanamadı',
 }
 const DURUM_ISARET = { healthy: '●', warning: '■', error: '▲', info: '·' }
 const DURUM_RENK = { healthy: 'var(--on-success-container)', warning: 'var(--warning)', error: 'var(--error-strong)', info: 'var(--on-surface-variant)' }
-
-// Teknik bulguyu müşterinin anlayacağı cümleye çevirir. Teknisyenin ekranında
-// gördüğü metin ile müşteriye giden metin BİLEREK farklı: "NS kayıtları
-// uyumsuz" teknisyen için bilgi, müşteri için anlamsızdır.
-const MUSTERI_CEVIRI = {
-  'alan-adi': {
-    error:   'Alan adınızın süresi dolmuş veya dolmak üzere. Yenilenmezse siteniz ve e-postalarınız erişilemez hâle gelir.',
-    warning: 'Alan adınızın yenilenme tarihi yaklaşıyor. Kesinti yaşamamak için yenilemenizi öneririz.',
-  },
-  ssl: {
-    error:   'Güvenlik sertifikanız geçersiz veya süresi dolmuş. Ziyaretçiler tarayıcıda güvenlik uyarısı görüyor.',
-    warning: 'Güvenlik sertifikanızın süresi yaklaşıyor. Yenileme işlemi planlanmalı.',
-  },
-  dns: {
-    error:   'Alan adı yönlendirme ayarlarınızda (DNS) bir sorun var; site adresine ulaşımı etkiliyor.',
-    warning: 'Alan adı yönlendirme ayarlarınızda iyileştirilebilecek noktalar var.',
-  },
-  http: {
-    error:   'Sitenize şu anda erişilemiyor. Teknik ekibimiz konuyu incelemektedir.',
-    warning: 'Siteniz yanıt veriyor ancak beklenmeyen bir durum kodu döndürüyor.',
-  },
-  eposta: {
-    error:   'E-posta doğrulama kayıtlarınızda bir hata var; gönderdiğiniz e-postalar spam klasörüne düşebilir.',
-    warning: 'E-posta doğrulama kayıtlarınız eksik. Bu, e-postalarınızın spam olarak işaretlenme riskini artırır.',
-  },
-  blacklist: {
-    error:   'Sunucu adresiniz bazı e-posta kara listelerinde görünüyor; bu, e-posta teslimatını engelliyor.',
-    warning: 'Sunucu adresiniz için itibar uyarısı bulunuyor.',
-  },
-}
-
-function musteriMetni(veri) {
-  const t = new Date().toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })
-  const sorunlu = veri.kartlar.filter(k => k.durum === 'error' || k.durum === 'warning')
-  const saglikli = veri.kartlar.filter(k => k.durum === 'healthy')
-
-  const satirlar = [
-    `${veri.domain} — Teknik Kontrol Raporu (${t})`,
-    '',
-  ]
-
-  if (sorunlu.length === 0) {
-    satirlar.push(
-      'Sitenizde yaptığımız kontrollerde bir sorun tespit edilmemiştir.',
-      '',
-      'Kontrol edilen başlıklar:',
-      ...saglikli.map(k => `  • ${k.baslik}: sorun yok`),
-    )
-  } else {
-    satirlar.push('Sitenizde yaptığımız kontrollerde aşağıdaki bulgular tespit edilmiştir:', '')
-    sorunlu.forEach((k, i) => {
-      const ceviri = MUSTERI_CEVIRI[k.id]?.[k.durum]
-      satirlar.push(`${i + 1}. ${k.baslik}${k.deger ? ` (${k.deger})` : ''}`)
-      if (ceviri) satirlar.push(`   ${ceviri}`)
-      satirlar.push('')
-    })
-    if (saglikli.length) {
-      satirlar.push('Sorun tespit edilmeyen başlıklar:',
-        '  ' + saglikli.map(k => k.baslik).join(', '), '')
-    }
-  }
-
-  satirlar.push(
-    'Konuyla ilgili sorularınız için destek ekibimize yazabilirsiniz.',
-    '',
-    '—',
-    `Bu rapor ${t} tarihinde otomatik kontrol araçlarıyla oluşturulmuştur.`,
-  )
-  return satirlar.join('\n')
-}
 
 export default function MusteriRaporu({ veri, hiz, onKapat }) {
   const [kopyalandi, setKopyalandi] = useState(false)

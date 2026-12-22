@@ -13,7 +13,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from error_analysis import analyze_error, get_error_by_key
-from net_validation import assert_public_target, resolve_public_ips_async
+from net_validation import (
+    CozumlenemediHatasi, assert_public_target, resolve_public_ips_async,
+)
 from rate_limiter import limiter
 import ssl_chain_core
 
@@ -24,6 +26,7 @@ except ImportError:
     DNS_AVAILABLE = False
 
 import dns_core
+from dns_core import kayit_alan_adi
 
 # Hızlı public DNS resolver — sistem DNS'ini bypass et
 # Sıra bilinçlidir. Bu kurulumun ağında 8.8.8.8'e giden UDP/53 sorguların
@@ -84,6 +87,10 @@ class CheckItem(BaseModel):
     detail: Optional[str] = None
     latency_ms: Optional[float] = None
     domain_statuses: list[str] = []   # EPP status kodları (sadece WHOIS satırında dolu)
+    # Makinece okunur alt neden. Aynı `status` farklı durumları kapsar (WHOIS
+    # error = süresi dolmuş YA DA askıda YA DA kayıtsız); müşteriye giden metin
+    # durumu değil nedeni anlatmalı. Bkz. frontend MusteriRaporu.
+    neden: Optional[str] = None
 
 
 class ErrorAnalysis(BaseModel):
@@ -356,6 +363,7 @@ def _whois_result_to_check(
         return CheckItem(
             label="WHOIS / Alan Adı",
             status="error" if has_critical else "info",
+            neden="askida" if has_critical else "dogrulanamadi",
             value="Tarih alınamadı",
             detail=f"WHOIS yanıtı alındı ancak bitiş tarihi ayrıştırılamadı"
                    f"{(' | Kayıt: ' + registrar) if registrar else ''}{status_suffix}",
@@ -368,24 +376,24 @@ def _whois_result_to_check(
     status_str = f" | {', '.join(status_notes)}" if status_notes else ""
 
     if has_critical:
-        item_status = "error"
+        item_status, neden = "error", "askida"
         note = f" | ⚠ {', '.join(status_notes)}" if status_notes else ""
         value = "Askıda / Kilitli"
         detail = f"Bitiş: {exp_str} — Domain aktif değil!{reg_str}{note}"
     elif days_left < 0:
-        item_status = "error"
+        item_status, neden = "error", "sure_doldu"
         value = "Süresi dolmuş"
         detail = f"Alan adı {abs(days_left)} gün önce sona erdi! ({exp_str}){reg_str}{status_str}"
     elif days_left < 15:
-        item_status = "error"
+        item_status, neden = "error", "sure_doluyor"
         value = f"{days_left} gün kaldı"
         detail = f"Bitiş: {exp_str} — ACİL yenilenmeli!{reg_str}{status_str}"
     elif days_left < 30:
-        item_status = "warning"
+        item_status, neden = "warning", "sure_doluyor"
         value = f"{days_left} gün kaldı"
         detail = f"Bitiş: {exp_str} — Yakında yenilenecek{reg_str}{status_str}"
     else:
-        item_status = "healthy"
+        item_status, neden = "healthy", None
         value = f"{days_left} gün kaldı"
         detail = f"Bitiş: {exp_str}{reg_str}{status_str}"
 
@@ -395,6 +403,7 @@ def _whois_result_to_check(
         value=value,
         detail=detail,
         domain_statuses=statuses,
+        neden=neden,
     )
 
 
@@ -428,7 +437,7 @@ async def do_whois(domain: str) -> CheckItem:
             if not server:
                 return CheckItem(
                     label="WHOIS / Alan Adı",
-                    status="warning",
+                    status="info", neden="dogrulanamadi",
                     value="Sunucu bulunamadı",
                     detail=f"Bu TLD için WHOIS sunucusu tespit edilemedi"
                 )
@@ -438,7 +447,7 @@ async def do_whois(domain: str) -> CheckItem:
         except Exception as e:
             return CheckItem(
                 label="WHOIS / Alan Adı",
-                status="warning",
+                status="info", neden="dogrulanamadi",
                 value="Bağlantı hatası",
                 detail=f"WHOIS sunucusuna ({server}) bağlanılamadı: {str(e)[:60]}"
             )
@@ -446,7 +455,7 @@ async def do_whois(domain: str) -> CheckItem:
         if not raw or len(raw) < 30:
             return CheckItem(
                 label="WHOIS / Alan Adı",
-                status="warning",
+                status="info", neden="dogrulanamadi",
                 value="Yanıt alınamadı",
                 detail=f"WHOIS sunucusu ({server}) boş yanıt döndü"
             )
@@ -456,7 +465,7 @@ async def do_whois(domain: str) -> CheckItem:
         if any(x in lower for x in ['no match', 'not found', 'no entries', 'no data found', 'object does not exist']):
             return CheckItem(
                 label="WHOIS / Alan Adı",
-                status="error",
+                status="error", neden="kayitsiz",
                 value="Kayıtlı değil",
                 detail=f"Alan adı WHOIS'te bulunamadı — süresi dolmuş veya hiç kayıt edilmemiş olabilir"
             )
@@ -473,14 +482,14 @@ async def do_whois(domain: str) -> CheckItem:
     except asyncio.TimeoutError:
         return CheckItem(
             label="WHOIS / Alan Adı",
-            status="warning",
+            status="info", neden="dogrulanamadi",
             value="Zaman aşımı",
             detail="WHOIS sorgusu 12 saniyede tamamlanamadı"
         )
     except Exception as e:
         return CheckItem(
             label="WHOIS / Alan Adı",
-            status="warning",
+            status="info", neden="dogrulanamadi",
             value="Hata",
             detail=f"WHOIS sorgusu başarısız: {str(e)[:80]}"
         )
@@ -780,6 +789,56 @@ async def _safe_get(client: httpx.AsyncClient, url: str) -> httpx.Response:
     raise httpx.TooManyRedirects("Çok fazla yönlendirme", request=None)
 
 
+def _sertifika_hatasi_mi(exc: BaseException) -> bool:
+    """httpx sertifika doğrulama hatasını da `ConnectError` olarak fırlatır.
+
+    Ayırt edilmezse eksik ara sertifikalı ya da süresi dolmuş site — kodun
+    kendi yorumlarında "sahadaki en yaygın vaka" — HTTP'ye düşülüp (çoğu
+    site HTTP'yi HTTPS'e yönlendirdiği için o da düşer) "Siteye
+    ulaşılamıyor" diye raporlanıyordu. Oysa site ayakta; sorun sertifikada.
+    """
+    e: Optional[BaseException] = exc
+    for _ in range(6):
+        if e is None:
+            break
+        if isinstance(e, ssl.SSLCertVerificationError):
+            return True
+        e = e.__cause__ or e.__context__
+    return "CERTIFICATE_VERIFY_FAILED" in str(exc)
+
+
+async def _http_sertifikasiz(domain: str, start: float) -> tuple[CheckItem, int | None]:
+    """Sertifika doğrulanamadı: site yanıt veriyor mu, doğrulamasız bak.
+
+    Erişim satırının sorusu "site ayakta mı"dır; sertifikanın geçerliliği SSL
+    satırının işidir. Yanıt gelirse satır UYARI olur ve teknisyeni SSL
+    satırına yönlendirir.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=False,
+                                     verify=False) as client:
+            r = await _safe_get(client, f"https://{domain}")
+        latency = (time.monotonic() - start) * 1000
+        return CheckItem(
+            label="HTTP Erişim",
+            status="warning", neden="sertifika",
+            value=f"{r.status_code} — sertifika hatalı",
+            detail=("Site yanıt veriyor ama sertifikası doğrulanamıyor: ziyaretçi "
+                    "tarayıcıda güvenlik uyarısı görür. Ayrıntı için SSL satırına bakın."),
+            latency_ms=round(latency, 1),
+        ), r.status_code
+    except Exception:
+        latency = (time.monotonic() - start) * 1000
+        return CheckItem(
+            label="HTTP Erişim",
+            status="error", neden="sertifika",
+            value="Sertifika hatalı",
+            detail=("HTTPS sertifikası doğrulanamıyor ve sayfa da alınamadı. "
+                    "Ayrıntı için SSL satırına bakın."),
+            latency_ms=round(latency, 1),
+        ), None
+
+
 async def do_http(domain: str) -> tuple[CheckItem, int | None]:
     """HTTP durum kodu kontrolü — kodu da döndür (analiz için)"""
     url = f"https://{domain}"
@@ -834,7 +893,9 @@ async def do_http(domain: str) -> tuple[CheckItem, int | None]:
                 )
             return item, status_code
 
-    except httpx.ConnectError:
+    except httpx.ConnectError as e:
+        if _sertifika_hatasi_mi(e):
+            return await _http_sertifikasiz(domain, start)
         # HTTPS bağlanamadı, HTTP dene
         try:
             async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
@@ -870,6 +931,41 @@ async def do_http(domain: str) -> tuple[CheckItem, int | None]:
         ), None
 
 
+# ── Çözülemeyen hedef ─────────────────────────────────────────────────────────
+
+async def hedef_cozulemiyor_mu(domain: str) -> bool:
+    """True: hedef hiç çözülemedi (teşhis). Özel adres ise 400 YÜKSELİR (güvenlik)."""
+    try:
+        await resolve_public_ips_async(domain, 443)
+        return False
+    except CozumlenemediHatasi:
+        return True
+
+
+def cozulemedi_http() -> "CheckItem":
+    return CheckItem(
+        label="HTTP Erişim",
+        status="error", neden="cozulemiyor",
+        value="Alan adı çözülemiyor",
+        detail=("Alan adının IP adresi yok (A/AAAA kaydı bulunamadı) — site açılmaz. "
+                "Alan adının süresi dolmuş ya da askıya alınmış olabilir; WHOIS ve NS "
+                "satırlarına bakın."),
+    )
+
+
+def cozulemedi_ssl() -> "CheckItem":
+    return CheckItem(
+        label="SSL Sertifika",
+        status="info", neden="dogrulanamadi",
+        value="Kontrol edilemedi",
+        detail="Alan adı çözülemediği için sunucuya bağlanılamadı.",
+    )
+
+
+async def _hazir(deger):
+    return deger
+
+
 # ── Main endpoint ─────────────────────────────────────────────────────────────
 
 @router.post("/", response_model=QuickCheckResponse)
@@ -878,17 +974,27 @@ async def quick_check(request: Request, payload: QuickCheckRequest):
     domain = validate_domain(payload.domain)
     # SSRF kapısı — uç seviyesinde tek karar noktası. `validate_domain`
     # yalnızca string doğrular; "127.0.0.1.nip.io" gibi isimler onu geçip
-    # iç adrese çözülüyordu. Burada net bir 400 döner; ayrıca do_ssl/do_http
-    # kendi içlerinde de doğrular (derinlemesine savunma).
-    await resolve_public_ips_async(domain, 443)
+    # iç adrese çözülüyordu. Özel adrese çözülen hedef burada 400 alır;
+    # ayrıca do_ssl/do_http kendi içlerinde de doğrular (derinlemesine savunma).
+    #
+    # HİÇ çözülemeyen hedef ise reddedilmez: süresi dolmuş/askıdaki alan
+    # adında teknisyenin görmesi gereken tam olarak WHOIS ve NS'tir. Dışarı
+    # bağlanan iki kontrol (SSL, HTTP) atlanır, DNS ve WHOIS çalışır.
+    cozulemedi = await hedef_cozulemiyor_mu(domain)
+
+    # Kayıt ve e-posta politikası APEX'e aittir: www.X'in kendi WHOIS kaydı,
+    # NS'i ve MX'i yoktur ve olmaması normaldir. Eskiden "www.ornek.com"
+    # "Kayıtlı değil — süresi dolmuş olabilir" diye kırmızı yanıyordu; aynı
+    # girdiye Genel Bakış (apex'e soran) yeşil diyordu.
+    apex = kayit_alan_adi(domain)
 
     # Tüm kontrolleri paralel çalıştır
-    whois_task = do_whois(domain)
-    ns_task = do_dns_ns(domain)
+    whois_task = do_whois(apex)
+    ns_task = do_dns_ns(apex)
     a_task = do_dns_a(domain)
-    mx_task = do_dns_mx(domain)
-    ssl_task = do_ssl(domain)
-    http_task = do_http(domain)
+    mx_task = do_dns_mx(apex)
+    ssl_task = _hazir(cozulemedi_ssl()) if cozulemedi else do_ssl(domain)
+    http_task = _hazir((cozulemedi_http(), None)) if cozulemedi else do_http(domain)
 
     async with _QC_KELEPCE:
         whois_r, ns_r, a_r, mx_r, ssl_r, (http_r, http_code) = await asyncio.gather(
@@ -927,6 +1033,10 @@ async def quick_check(request: Request, payload: QuickCheckRequest):
         summary = f"Site erişilebilir — bazı DNS sorgularında uyarı var: {', '.join(warnings)}"
     elif warnings:
         summary = f"Dikkat: {', '.join(warnings)}"
+    elif any(c.status == "info" for c in checks):
+        # Doğrulanamayan satır sağlıklı değil, BİLİNMİYOR — "tümü başarılı" denmez
+        summary = ("Kontrol edilebilen her şey sağlıklı; doğrulanamayan: "
+                   + ", ".join(c.label for c in checks if c.status == "info"))
     else:
         summary = "Tüm kontroller başarılı — sistem sağlıklı görünüyor"
 

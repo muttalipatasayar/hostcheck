@@ -602,7 +602,9 @@ function PFXConvert() {
       // blob hata mesajı için text'e çevir
       if (err.response?.data instanceof Blob) {
         const text = await err.response.data.text()
-        try { toast.error(JSON.parse(text).detail) } catch { toast.error('PFX dönüşümü başarısız') }
+        let data = null
+        try { data = JSON.parse(text) } catch { /* JSON değil */ }
+        toast.error(apiHataMesaji({ response: { ...err.response, data } }, 'PFX dönüşümü başarısız'))
       } else {
         toast.error(apiHataMesaji(err, 'PFX dönüşümü başarısız'))
       }

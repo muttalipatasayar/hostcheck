@@ -136,6 +136,11 @@ def kayit_alan_adi(host: str) -> str:
     parcalar = (host or "").lower().strip(".").split(".")
     if len(parcalar) <= 2:
         return ".".join(parcalar)
-    if parcalar[-2] in _IKINCI_SEVIYE and len(parcalar) >= 3:
+    # İki seviyeli uzantılar (com.tr, co.uk, gen.tr) YALNIZCA ülke kodlu
+    # TLD'lerde vardır. Bu koşul yokken `www.name.com` ve `www.info.com`
+    # "name.com"/"info.com" yerine olduğu gibi dönüyordu; Hızlı Kontrol
+    # WHOIS'i alt alan adına sorup "Kayıtlı değil" diyordu.
+    if (len(parcalar[-1]) == 2 and parcalar[-2] in _IKINCI_SEVIYE
+            and len(parcalar) >= 3):
         return ".".join(parcalar[-3:])
     return ".".join(parcalar[-2:])

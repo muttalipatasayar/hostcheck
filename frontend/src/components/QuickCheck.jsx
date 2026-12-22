@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { apiHataMesaji } from '../lib/apiHata'
 
 const STATUS_CONFIG = {
   healthy: { icon: CheckCircle2, color: 'var(--primary)', dot: 'status-dot-healthy', label: 'Sağlıklı' },
@@ -368,7 +369,7 @@ export default function QuickCheck() {
   // ile çalışır, sekmeye gelince kendiliğinden sorgu atmaz
   useCommittedTarget(run, { autoRun: false })
 
-  const overallCfg = result ? STATUS_CONFIG[result.overall] : null
+  const overallCfg = result ? (STATUS_CONFIG[result.overall] || STATUS_CONFIG.info) : null
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">

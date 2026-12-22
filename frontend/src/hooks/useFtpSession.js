@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import axios from 'axios'
 import { ensureAdminAccess } from '../lib/adminAuth'
+import { apiHataMesaji } from '../lib/apiHata'
 
 // FTP oturumu: session_id yalnızca X-FTP-Session header'ında taşınır (URL'ye
 // yazılmaz). İndirme istisnadır: backend'den tek kullanımlık bilet alınır ve
@@ -52,7 +53,11 @@ export function useFtpSession() {
     }
   }
 
-  const errMsg = (err, fallback) => err.response?.data?.detail || fallback
+  // `detail` doğrudan state'e YAZILMAZ: FastAPI doğrulama hatasında (422) o bir
+  // nesne dizisidir ve `{ftp.error}` olarak render edilince React tüm kökü
+  // söküyordu — port alanına 70000 yazmak paneli beyaz ekrana düşürüp açık
+  // SSH/RDP oturumlarını koparıyordu. 429'u da ortak yardımcı doğru anlatır.
+  const errMsg = (err, fallback) => apiHataMesaji(err, fallback)
 
   const connect = async (form) => {
     setConnecting(true)

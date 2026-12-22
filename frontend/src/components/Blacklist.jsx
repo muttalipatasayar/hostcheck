@@ -37,7 +37,7 @@ export default function Blacklist() {
   // gelindiğinde kendiliğinden de çalışır
   useCommittedTarget(check, { autoRun: true })
 
-  const overallCfg = result ? STATUS_CONFIG[result.overall] : null
+  const overallCfg = result ? (STATUS_CONFIG[result.overall] || STATUS_CONFIG.info) : null
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
@@ -124,7 +124,7 @@ export default function Blacklist() {
 
                 <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
                   {rep.zones.map((z, i) => {
-                    const cfg = STATUS_CONFIG[z.status]
+                    const cfg = STATUS_CONFIG[z.status] || STATUS_CONFIG.info
                     return (
                       <div key={i} className="flex items-start gap-3 px-5 py-2.5"
                         style={{ borderBottom: '1px solid var(--border-card)' }}>

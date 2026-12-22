@@ -74,6 +74,17 @@ import socket
 _RESOLVE_TIMEOUT = 5.0
 
 
+class CozumlenemediHatasi(HTTPException):
+    """Hedef HİÇ çözülemedi (NXDOMAIN, kayıt yok, zaman aşımı).
+
+    "Özel adrese çözülüyor"dan AYRI bir tür: o bir güvenlik reddidir ve her
+    zaman 400 kalmalıdır; bu ise bir TEŞHİS sonucudur. Süresi dolmuş ya da
+    askıya alınmış bir alan adında Hızlı Kontrol 400 dönüp duruyordu —
+    teknisyenin tam da görmek istediği WHOIS/NS bilgisi hiç gösterilmiyordu.
+    HTTPException'dan türediği için onu yakalamayan uçlarda davranış aynıdır.
+    """
+
+
 def is_public_ip(ip) -> bool:
     """Adres panelin dışarı çıkabileceği bir genel adres mi?
 
@@ -113,9 +124,9 @@ def resolve_public_ips(host: str, port: int = 0) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, port or None, type=socket.SOCK_STREAM)
     except socket.gaierror:
-        raise HTTPException(400, f"Alan adı çözümlenemedi: {host}")
+        raise CozumlenemediHatasi(400, f"Alan adı çözümlenemedi: {host}")
     except OSError:
-        raise HTTPException(400, f"Alan adı çözümlenemedi: {host}")
+        raise CozumlenemediHatasi(400, f"Alan adı çözümlenemedi: {host}")
 
     ips: list[str] = []
     for info in infos:
@@ -124,7 +135,7 @@ def resolve_public_ips(host: str, port: int = 0) -> list[str]:
             ips.append(addr)
 
     if not ips:
-        raise HTTPException(400, f"Alan adı çözümlenemedi: {host}")
+        raise CozumlenemediHatasi(400, f"Alan adı çözümlenemedi: {host}")
 
     for addr in ips:
         if not is_public_ip(addr):
@@ -144,7 +155,7 @@ async def resolve_public_ips_async(host: str, port: int = 0) -> list[str]:
             timeout=_RESOLVE_TIMEOUT,
         )
     except asyncio.TimeoutError:
-        raise HTTPException(504, f"Alan adı çözümlemesi zaman aşımına uğradı: {host}")
+        raise CozumlenemediHatasi(504, f"Alan adı çözümlemesi zaman aşımına uğradı: {host}")
 
 
 async def assert_public_target(host: str, port: int = 0) -> str:

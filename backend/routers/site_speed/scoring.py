@@ -18,6 +18,7 @@ yeniden normalize edilir. Sonuç resmî PSI skorundan birkaç puan sapabilir;
 arayüz bunu kullanıcıya yazıyor.
 """
 
+from typing import Optional
 import math
 
 # Lighthouse'un skor bantlarını clamp'lediği sabitler
@@ -102,16 +103,24 @@ def metric_scores(metrics: dict, strategy: str = "mobile") -> dict:
     return out
 
 
-def performance_score(metrics: dict, strategy: str = "mobile") -> int:
-    """Ağırlıklı performans skoru, 0-100 tam sayı.
+def performance_score(metrics: dict, strategy: str = "mobile") -> Optional[int]:
+    """Ağırlıklı performans skoru, 0-100 tam sayı — hesaplanamazsa None.
 
     `metrics` Lighthouse audit id'leriyle anahtarlanır ve HAM değer taşır
     (ms cinsinden süreler, CLS birimsiz). Eksik metrikler ağırlık toplamından
     da düşülür — Speed Index'in yokluğu böyle telafi edilir.
+
+    FCP yoksa skor YOKTUR (Lighthouse'ta NO_FCP hatası). Sayfa hiç içerik
+    çizmediyse web-vitals CLS'yi de raporlamaz, LCP de olmaz; geriye yalnızca
+    TBT kalır ve uzun görev yoksa TBT=0 → yeniden normalize edilmiş skor 100.
+    Gövdesi boş bir 500 hatası ya da JS ile çöken bir sayfa böylece "100,
+    sağlıklı" görünüyordu.
     """
+    if metrics.get("first-contentful-paint") is None:
+        return None
     scores = metric_scores(metrics, strategy)
     if not scores:
-        return 0
+        return None
 
     total_weight = sum(WEIGHTS[k] for k in scores)
     if total_weight == 0:
@@ -121,8 +130,10 @@ def performance_score(metrics: dict, strategy: str = "mobile") -> int:
     return round(weighted / total_weight * 100)
 
 
-def score_status(score: int) -> str:
+def score_status(score: Optional[int]) -> str:
     """0-100 skoru panelin dört durumlu sözlüğüne çevirir."""
+    if score is None:
+        return "info"
     if score >= 90:
         return "healthy"
     if score >= 50:

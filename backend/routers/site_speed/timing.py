@@ -16,6 +16,7 @@ import socket
 import ssl
 import statistics
 import time
+import urllib.parse
 
 from net_validation import resolve_public_ips_async
 
@@ -50,6 +51,22 @@ _CDN_HEADERS = {
 }
 
 
+def _olcum_baglami(alpn: list[str]) -> ssl.SSLContext:
+    """Sertifika DOĞRULAMAYAN TLS bağlamı — yalnızca ZAMAN ölçümü için.
+
+    Doğrulayan bağlam kullanılırken eksik ara sertifikalı siteler (hosting
+    desteğinde sık görülür; Python AIA ile zinciri tamamlamaz) el sıkışmada
+    düşüyor, ölçüm düz HTTP'ye iniyor ve çoğu zaman 80'deki 301 ölçülüyor ya
+    da "bağlanılamadı" deniyordu — tarayıcı (`ignore_https_errors`) aynı
+    siteyi sorunsuz açarken. Sertifikanın geçerliliği SSL aracının işidir.
+    """
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    ctx.set_alpn_protocols(alpn)
+    return ctx
+
+
 async def _tls_probe(host: str, ip: str, port: int = 443) -> dict:
     """TLS sürümü / ALPN / şifre süiti — yalnızca el sıkışma, istek yok.
 
@@ -61,8 +78,7 @@ async def _tls_probe(host: str, ip: str, port: int = 443) -> dict:
     try:
         reader, writer = await asyncio.wait_for(
             asyncio.open_connection(ip, port), timeout=_PHASE_TIMEOUT)
-        ctx = ssl.create_default_context()
-        ctx.set_alpn_protocols(["h2", "http/1.1"])
+        ctx = _olcum_baglami(["h2", "http/1.1"])
         await asyncio.wait_for(
             writer.start_tls(ctx, server_hostname=host), timeout=_PHASE_TIMEOUT)
         obj = writer.get_extra_info("ssl_object")
@@ -119,10 +135,9 @@ async def _single_run(host: str, ip: str, path: str, port: int, use_tls: bool) -
 
         if use_tls:
             t = time.perf_counter()
-            ctx = ssl.create_default_context()
             # Bu bağlantıda ham HTTP/1.1 konuşacağız; h2 teklif ETME, yoksa
             # sunucu h2 seçer ve gönderdiğimiz metin isteği anlamsız olur.
-            ctx.set_alpn_protocols(["http/1.1"])
+            ctx = _olcum_baglami(["http/1.1"])
             await asyncio.wait_for(
                 writer.start_tls(ctx, server_hostname=host), timeout=_PHASE_TIMEOUT)
             r["tls_ms"] = (time.perf_counter() - t) * 1000
@@ -188,9 +203,56 @@ def _detect_cdn(headers: dict) -> str | None:
     return None
 
 
+_YONLENDIRME_KODLARI = (301, 302, 303, 307, 308)
+
+
+async def _hedef_coz(url: str) -> tuple[str, str, int, str, bool]:
+    """URL → (host, doğrulanmış ip, port, yol, tls). Kapıdan geçmezse yükselir."""
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise ValueError("desteklenmeyen yönlendirme hedefi")
+    tls = u.scheme == "https"
+    port = u.port or (443 if tls else 80)
+    # Yönlendirme hedefi KULLANICI GİRDİSİDİR (alan adının sahibi belirler):
+    # her adım SSRF kapısından geçer ve doğrulanmış IP'ye bağlanılır.
+    ip = (await resolve_public_ips_async(u.hostname, port))[0]
+    yol = urllib.parse.urlunsplit(("", "", u.path or "/", u.query, ""))
+    return u.hostname, ip, port, yol, tls
+
+
+async def _zinciri_izle(baslangic: str) -> tuple[list[dict], tuple | None]:
+    """Yönlendirmeleri izler; adımlar ve son hedef (host, ip, port, yol, tls).
+
+    Eskiden yalnızca `https://alanadi/` ölçülüyordu. `ornek.com → 301 →
+    www.ornek.com` gibi çok yaygın bir durumda nginx'in 5 ms'lik 301'i
+    "sunucu yanıt süresi" diye raporlanıyor, 2 sn'lik bir WordPress sitesi
+    "sunucu isteği hızlı karşılıyor" alıyordu; Server/X-Powered-By/CDN
+    başlıkları da 301 yanıtından okunuyordu.
+    """
+    adimlar: list[dict] = []
+    url = baslangic
+    for _ in range(_MAX_REDIRECTS + 1):
+        try:
+            hedef = await _hedef_coz(url)
+        except Exception:
+            adimlar.append({"url": url, "status": 0, "engellendi": True})
+            return adimlar, None
+        host, ip, port, yol, tls = hedef
+        r = await _single_run(host, ip, yol, port, use_tls=tls)
+        if r["status"] == 0:
+            return adimlar, None
+        konum = r["headers"].get("location")
+        if r["status"] not in _YONLENDIRME_KODLARI or not konum:
+            return adimlar, hedef
+        adimlar.append({"url": url, "status": r["status"]})
+        url = urllib.parse.urljoin(url, konum)
+    return adimlar, None                   # çok fazla yönlendirme
+
+
 async def measure(domain: str) -> dict:
     """Alan adının bağlantı fazlarını ölçer ve yönlendirme zincirini çıkarır.
 
+    Ölçüm, yönlendirmeler izlendikten sonra ulaşılan ASIL sayfada yapılır.
     Dönen `medyan` alanı `_REPEATS` ölçümün medyanıdır — tek ölçüm ağ
     gürültüsüne çok açık, medyan tekrarlanabilir sonuç verir.
     """
@@ -209,27 +271,33 @@ async def measure(domain: str) -> dict:
         pass
     dns_ms = (time.perf_counter() - t) * 1000
 
-    tls_info = await _tls_probe(domain, ip, 443)
+    yonlendirmeler, son = await _zinciri_izle(f"https://{domain}/")
+    if son is None and not yonlendirmeler:
+        # HTTPS hiç yanıt vermedi — düz HTTP'den başla
+        yonlendirmeler, son = await _zinciri_izle(f"http://{domain}/")
 
-    runs = []
-    for _ in range(_REPEATS):
-        runs.append(await _single_run(domain, ip, "/", 443, use_tls=True))
-
-    ok = [r for r in runs if r["status"] > 0]
-    if not ok:
-        # HTTPS başarısız — düz HTTP dene (sertifikası olmayan siteler için)
-        ok = []
-        for _ in range(_REPEATS):
-            r = await _single_run(domain, ip, "/", 80, use_tls=False)
-            if r["status"] > 0:
-                ok.append(r)
-        tls_info = {"tls_version": None, "alpn": None, "cipher": None, "http2": False}
-
-    if not ok:
+    if son is None:
         return {
             "ulasilabilir": False, "ip": ip, "dns_ms": round(dns_ms, 1),
+            "tls": {"tls_version": None, "alpn": None, "cipher": None, "http2": False},
+            "medyan": None, "headers": {}, "status": 0,
+            "cdn": None, "http3_beyani": False, "yonlendirmeler": yonlendirmeler,
+        }
+
+    host, son_ip, port, yol, tls = son
+    tls_info = (await _tls_probe(host, son_ip, port) if tls else
+                {"tls_version": None, "alpn": None, "cipher": None, "http2": False})
+
+    ok = []
+    for _ in range(_REPEATS):
+        r = await _single_run(host, son_ip, yol, port, use_tls=tls)
+        if r["status"] > 0:
+            ok.append(r)
+    if not ok:
+        return {
+            "ulasilabilir": False, "ip": son_ip, "dns_ms": round(dns_ms, 1),
             "tls": tls_info, "medyan": None, "headers": {}, "status": 0,
-            "cdn": None, "http3_beyani": False, "yonlendirmeler": [],
+            "cdn": None, "http3_beyani": False, "yonlendirmeler": yonlendirmeler,
         }
 
     def med(key: str) -> float:
@@ -240,7 +308,8 @@ async def measure(domain: str) -> dict:
 
     return {
         "ulasilabilir": True,
-        "ip": ip,
+        "ip": son_ip,
+        "son_url": f"{'https' if tls else 'http'}://{host}{'' if port in (80, 443) else f':{port}'}{yol}",
         "dns_ms": round(dns_ms, 1),
         "tls": tls_info,
         "medyan": {
@@ -257,5 +326,5 @@ async def measure(domain: str) -> dict:
         "headers": headers,
         "cdn": _detect_cdn(headers),
         "http3_beyani": "h3" in (headers.get("alt-svc") or ""),
-        "yonlendirmeler": [],
+        "yonlendirmeler": yonlendirmeler,
     }
