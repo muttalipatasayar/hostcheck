@@ -41,6 +41,7 @@ async def _run_crypto(fn, *args):
 # auth'suz + rate limitsiz olduğu için dış hedeflere karşı port tarayıcısı
 # olarak kullanılabiliyordu (hata metni portun durumunu ele veriyordu).
 ALLOWED_TLS_PORTS = {443, 8443, 993, 995, 465, 587, 636, 989, 990, 5061, 25, 21}
+_SSL_CHECK_TOPLAM = 25.0     # sn — iki el sıkışma (10'ar sn) + ayrıştırma
 
 # ── Türkçe karakter dönüşümü ─────────────────────────────────────────────────
 
@@ -407,6 +408,15 @@ async def check_ssl(request: Request, domain: str, port: int = 443):
             "Bu port sorgulanamaz. İzin verilenler: "
             + ", ".join(str(p) for p in sorted(ALLOWED_TLS_PORTS)),
         )
+    # 25/587/21 STARTTLS'tir: doğrudan ClientHello her seferinde yanıltıcı bir
+    # "SSL el sıkışma hatası" üretiyordu — sertifika sağlam olsa bile. Zincir
+    # kontrolü bunu zaten biliyordu; aynı mesajı veriyoruz.
+    if port in STARTTLS_PORTS:
+        raise HTTPException(
+            400,
+            f"Port {port} STARTTLS kullanır, doğrudan TLS değil — bu araç onu ölçemez. "
+            "Posta sunucusu için 465 (SMTPS) / 993 (IMAPS), FTP için 990 (FTPS) deneyin.",
+        )
 
     # SSRF kapısı. Eski `_is_private_host` doğruydu ama iki kusuru vardı:
     # (1) `async def` içinde senkron `getaddrinfo` çağırıp event loop'u
@@ -415,8 +425,19 @@ async def check_ssl(request: Request, domain: str, port: int = 443):
     # Artık çözümleme executor'da yapılır ve bağlantı doğrulanmış IP'ye pinlenir.
     target_ip = (await resolve_public_ips_async(domain, port))[0]
 
+    # Ayrılmış havuz + toplam süre. Eskiden varsayılan havuzda ve süresiz
+    # çalışıyordu: iki el sıkışma × 10 sn; tek IP'den dakikada 20 istek
+    # varsayılan havuzu (SSRF kapısının kendi çözümlemesi de orada) doldurup
+    # BÜTÜN araçlarda "çözümleme zaman aşımı" ürettiriyordu.
     loop = asyncio.get_running_loop()
-    result = await loop.run_in_executor(None, _check_ssl_sync, domain, port, target_ip)
+    try:
+        result = await asyncio.wait_for(
+            loop.run_in_executor(ssl_chain_core.CHAIN_EXECUTOR, _check_ssl_sync,
+                                 domain, port, target_ip),
+            timeout=_SSL_CHECK_TOPLAM,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(504, f"{domain}:{port} 25 saniyede TLS yanıtı vermedi.")
 
     if result["error"] and not result["common_name"]:
         raise HTTPException(400, result["error"])

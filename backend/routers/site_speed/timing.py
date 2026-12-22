@@ -119,8 +119,23 @@ def _parse_status_and_headers(head: bytes) -> tuple[int, dict]:
     return status, headers
 
 
+# Tek bir ölçüm çalıştırmasının TOPLAM süresi. Faz zaman aşımları her
+# okumaya ayrı uygulanır; başlığı 9 sn'de bir bayt damlatan sunucu 64 KB'lık
+# başlık döngüsünü günlerce sürdürebilirdi.
+_RUN_TOPLAM = 30.0
+
+
 async def _single_run(host: str, ip: str, path: str, port: int, use_tls: bool) -> dict:
-    """Tek bir bağlantının fazlarını ölçer ve yanıt başlıklarını döndürür."""
+    """Tek bir bağlantının fazlarını ölçer — toplam süresi `_RUN_TOPLAM` ile sınırlı."""
+    try:
+        return await asyncio.wait_for(
+            _single_run_ic(host, ip, path, port, use_tls), _RUN_TOPLAM)
+    except asyncio.TimeoutError:
+        return {"dns_ms": 0.0, "tcp_ms": 0.0, "tls_ms": 0.0, "sunucu_ms": 0.0,
+                "indirme_ms": 0.0, "toplam_ms": 0.0, "status": 0, "headers": {}}
+
+
+async def _single_run_ic(host: str, ip: str, path: str, port: int, use_tls: bool) -> dict:
     r = {"dns_ms": 0.0, "tcp_ms": 0.0, "tls_ms": 0.0,
          "sunucu_ms": 0.0, "indirme_ms": 0.0, "toplam_ms": 0.0,
          "status": 0, "headers": {}}

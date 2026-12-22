@@ -61,6 +61,14 @@ RestartSec=3
 # En kötü durumda bile 2G'nin yarısı kullanılıyor → 2G YETERLİ.
 MemoryMax=2G
 
+# Tavan aşılırsa çekirdek cgroup içindeki EN BÜYÜK süreci öldürür — kötü
+# niyetli bir sayfanın şişirdiği Chromium renderer'ı. Varsayılan OOMPolicy
+# (stop) bunun üzerine BÜTÜN birimi durdurup yeniden başlatıyordu: tek bir
+# auth'suz ölçüm isteği açık SSH/RDP/FTP oturumlarını, RDP biletlerini ve
+# Site Hızı kuyruğunu siliyordu. `continue`: renderer ölür, ölçüm hata verir,
+# panel yaşar. (uvicorn'un kendisi ölürse Restart=always yine devreye girer.)
+OOMPolicy=continue
+
 # ── Sertleştirme ──────────────────────────────────────────────────────────────
 NoNewPrivileges=true
 PrivateTmp=true

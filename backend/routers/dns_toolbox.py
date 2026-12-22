@@ -53,6 +53,17 @@ _DNS_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
 # `wait_for` PENCERESİNİN DIŞINDA olur — sırasını bekleyen istek yavaşlar,
 # yanlış cevap almaz.
 _KESIF_KELEPCE = asyncio.Semaphore(1)
+# Kuyruk TAVANI. Kelepçe tek başına sırayı sınırlar ama kuyruğun uzunluğunu
+# sınırlamıyordu: paket düşüren nameserver'lı bir alan adıyla tek keşif ~16 sn
+# sürer (4 batch × 4 sn); dakikada 30 istek kuyruğu dakikada ~8 dakika
+# büyütüyor, DNS Toolbox ve Mail Sağlığı'nın DKIM keşfi herkes için
+# kilitleniyordu. Tavan doluysa hızlı ve açık bir cevap verilir.
+_KESIF_KUYRUK_SINIRI = 3
+_kesif_bekleyen = 0
+
+
+class KesifMesgul(Exception):
+    """DKIM otomatik keşif kuyruğu dolu."""
 
 
 def make_resolver() -> dns.resolver.Resolver:
@@ -271,17 +282,24 @@ async def _dkim_auto_discover(domain: str) -> tuple[list[DNSRecord], str, int] |
             pass
         return None
 
-    # 5'er batch halinde dene — hepsini aynı anda açmak yerine
-    async with _KESIF_KELEPCE:
-        for i in range(0, len(COMMON_SELECTORS), 5):
-            batch = COMMON_SELECTORS[i:i+5]
-            tasks = [try_one(s) for s in batch]
-            results = await asyncio.gather(*tasks)
-            for res in results:
-                if res:
-                    sel, (recs, ms) = res
-                    return recs, sel, ms
-    return None
+    global _kesif_bekleyen
+    if _kesif_bekleyen >= _KESIF_KUYRUK_SINIRI:
+        raise KesifMesgul()
+    _kesif_bekleyen += 1
+    try:
+        # 5'er batch halinde dene — hepsini aynı anda açmak yerine
+        async with _KESIF_KELEPCE:
+            for i in range(0, len(COMMON_SELECTORS), 5):
+                batch = COMMON_SELECTORS[i:i+5]
+                tasks = [try_one(s) for s in batch]
+                results = await asyncio.gather(*tasks)
+                for res in results:
+                    if res:
+                        sel, (recs, ms) = res
+                        return recs, sel, ms
+        return None
+    finally:
+        _kesif_bekleyen -= 1
 
 
 # DKIM otomatik keşfi tek istekte 20 selector sorgular; uç auth'suz olduğu
@@ -341,7 +359,12 @@ async def dns_query(request: Request, payload: DNSQueryRequest):
             )
         else:
             # Auto-discovery
-            result = await _dkim_auto_discover(domain)
+            try:
+                result = await _dkim_auto_discover(domain)
+            except KesifMesgul:
+                raise HTTPException(
+                    503, "DKIM otomatik keşfi şu anda yoğun. Birkaç saniye sonra tekrar "
+                         "deneyin ya da selector'ı biliyorsanız elle girin.")
             if result:
                 records, found_sel, query_ms = result
                 queried_domain = f'{found_sel}._domainkey.{domain}'

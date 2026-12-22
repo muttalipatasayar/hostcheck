@@ -36,22 +36,37 @@ router = APIRouter(prefix="/api/site-speed", tags=["site-speed"])
 
 # ── Süreç içi iş deposu ──────────────────────────────────────────────────────
 _ISLER: dict[str, dict] = {}
-_IS_TTL = 600            # sn — bitmiş iş bu süre sonunda silinir
+_IS_TTL = 600            # sn — BİTMİŞ iş bu süre sonunda silinir
 _MAX_IS = 50             # depoda tutulacak en fazla kayıt
 _MAX_BEKLEYEN = 4        # aynı anda kuyrukta bekleyebilecek iş sayısı
+# Bir işin toplam ömrü. Tek tek adımların kendi zaman aşımları var ama
+# toplamı yoktu: başlığı saniyede bir bayt gönderen sunucu bağlantı ölçümünü
+# saatlerce tutabiliyordu. Kuyrukta bekleme de bu süreye dahildir — iki
+# strateji × (110 sn + öldürme payı) + bağlantı ölçümü sığar.
+_IS_AZAMI_SURE = 420
+_BITMIS = ("bitti", "hata")
 
 _GECERLI_STRATEJILER = ("mobile", "desktop")
 
 
 def _supur() -> None:
-    """Süresi dolan işleri temizler ve depo sınırını uygular."""
+    """Süresi dolan BİTMİŞ işleri temizler ve depo sınırını uygular.
+
+    Çalışan iş silinmez: eskiden TTL duruma bakmadan uygulanıyordu; silinen
+    görev referanssız ve açık soketle sürüyor, `_MAX_BEKLEYEN` sayacı da
+    sıfırlandığı için yeni işler kabul ediliyordu. Çalışan işin ömrünü artık
+    `_IS_AZAMI_SURE` sınırlar.
+    """
     simdi = time.time()
     for anahtar in [k for k, v in _ISLER.items()
-                    if simdi - v["olusturma"] > _IS_TTL]:
+                    if v["durum"] in _BITMIS and simdi - v["olusturma"] > _IS_TTL]:
         _ISLER.pop(anahtar, None)
 
     while len(_ISLER) > _MAX_IS:
-        en_eski = min(_ISLER, key=lambda k: _ISLER[k]["olusturma"])
+        bitmisler = [k for k, v in _ISLER.items() if v["durum"] in _BITMIS]
+        if not bitmisler:
+            break               # hepsi çalışıyor — _MAX_BEKLEYEN zaten sınırlı
+        en_eski = min(bitmisler, key=lambda k: _ISLER[k]["olusturma"])
         _ISLER.pop(en_eski, None)
 
 
@@ -63,7 +78,7 @@ def _bekleyen_sayisi() -> int:
 class OlcumIstegi(BaseModel):
     domain: str = Field(..., max_length=253)
     stratejiler: list[str] | None = Field(
-        default=None,
+        default=None, max_length=2,
         description="mobile ve/veya desktop. Verilmezse ikisi de ölçülür.")
 
 
@@ -175,7 +190,17 @@ async def _strateji_olc(domain: str, strateji: str, baglanti: dict,
 
 
 async def _calistir(is_id: str, domain: str, stratejiler: list[str]) -> None:
-    """Arka plan görevi — ölçümü baştan sona yürütür."""
+    """Arka plan görevi — toplam ömrü `_IS_AZAMI_SURE` ile sınırlı."""
+    try:
+        await asyncio.wait_for(_calistir_ic(is_id, domain, stratejiler), _IS_AZAMI_SURE)
+    except asyncio.TimeoutError:
+        _guncelle(is_id, durum="hata",
+                  hata=(f"Ölçüm {_IS_AZAMI_SURE // 60} dakikada tamamlanamadı — site çok "
+                        "yavaş yanıt veriyor ya da ölçümü kasıtlı olarak oyalıyor."))
+
+
+async def _calistir_ic(is_id: str, domain: str, stratejiler: list[str]) -> None:
+    """Ölçümü baştan sona yürütür."""
     db = SessionLocal()
     try:
         _guncelle(is_id, durum="calisiyor", ilerleme=5,
@@ -262,7 +287,9 @@ async def olcum_baslat(request: Request, payload: OlcumIstegi):
     await resolve_public_ips_async(domain, 443)
 
     stratejiler = payload.stratejiler or list(_GECERLI_STRATEJILER)
-    stratejiler = [s for s in stratejiler if s in _GECERLI_STRATEJILER]
+    # Tekrarlar atılır: ["mobile"] × 1000 tek istekle motoru saatlerce
+    # meşgul ediyordu (her tekrar ayrı bir tarayıcı ölçümü).
+    stratejiler = list(dict.fromkeys(s for s in stratejiler if s in _GECERLI_STRATEJILER))
     if not stratejiler:
         raise HTTPException(400, "Geçerli strateji yok (mobile veya desktop olmalı)")
 

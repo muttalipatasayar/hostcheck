@@ -22,7 +22,7 @@ import pathlib
 import urllib.parse
 
 from dns_core import kayit_alan_adi
-from egress_proxy import tarayici_argumanlari, tarayici_vekili
+from egress_proxy import tarayici_argumanlari, tarayici_vekili, tarayiciyi_oldur
 from net_validation import (
     TARAYICI_BAGLAM_SECENEKLERI,
     guvenli_tarayici_baglami,
@@ -47,6 +47,7 @@ _NAV_TIMEOUT = 45000        # ms — ağ kısıtlaması altında yükleme uzun s
 _IDLE_TIMEOUT = 8000        # ms — networkidle beklemesi (başarısız olabilir)
 _SETTLE_MS = 2500           # geç gelen LCP adayları için ek bekleme
 _RUN_TIMEOUT = 110.0        # sn — motorun tamamı için duvar saati sınırı
+_OLDURME_BEKLEMESI = 15.0   # sn — öldürülen tarayıcının thread'i bırakması için
 
 _UA_MOBILE = ("Mozilla/5.0 (Linux; Android 11; moto g power (2022)) "
               "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 "
@@ -168,7 +169,8 @@ _PAGE_PROBE = """
 """
 
 
-def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
+def _sync_olc(url: str, host: str, ip: str, strategy: str,
+              kimlik: dict | None = None) -> dict:
     """Playwright ölçümü — kendi thread'inde, kendi event loop'unda çalışır."""
     from playwright.sync_api import sync_playwright
 
@@ -179,6 +181,9 @@ def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
     args = extra + [
         "--disable-dev-shm-usage",
         "--disable-gpu",
+        # Saldırgan sayfanın JS yığınını sınırla. ArrayBuffer'lar bu sınırın
+        # dışında kalır; asıl emniyet unit'teki OOMPolicy=continue'dur.
+        "--js-flags=--max-old-space-size=512",
     ]
 
     # CDP'den toplanan gerçek tel boyutları: response.body() decode edilmiş
@@ -192,6 +197,8 @@ def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
     # Ana host vekilde doğrulanmış IP'ye sabitlenir; zamanlama fazları da aynı
     # IP'yi ölçtüğü için iki ölçüm aynı sunucuyu görür.
     with sync_playwright() as p, tarayici_vekili({host: ip}) as vekil:
+        if kimlik is not None:
+            kimlik["port"] = vekil.port       # zaman aşımında tarayıcıyı bulmak için
         browser = p.chromium.launch(
             headless=True, args=args + tarayici_argumanlari(vekil.port))
         try:
@@ -321,17 +328,13 @@ async def olc(domain: str, strategy: str) -> dict:
     çözümleme kapısı burada uygulanır.
     """
     ip = (await resolve_public_ips_async(domain, 443))[0]
-    loop = asyncio.get_event_loop()
 
     async with _SEMAPHORE:
         son_hata = "Bilinmeyen hata"
         for scheme in ("https", "http"):
             try:
-                ham = await asyncio.wait_for(
-                    loop.run_in_executor(
-                        _EXECUTOR, _sync_olc, f"{scheme}://{domain}/", domain, ip, strategy),
-                    timeout=_RUN_TIMEOUT,
-                )
+                ham = await _sinirli_olc(f"{scheme}://{domain}/", domain, ip, strategy,
+                                         _RUN_TIMEOUT)
                 return _normalize(ham, domain, strategy)
             except asyncio.TimeoutError:
                 son_hata = f"Ölçüm zaman aşımına uğradı ({int(_RUN_TIMEOUT)} sn)"
@@ -339,6 +342,28 @@ async def olc(domain: str, strategy: str) -> dict:
                 son_hata = f"{type(e).__name__}: {str(e)[:200]}" if str(e) else type(e).__name__
 
     raise RuntimeError(son_hata)
+
+
+async def _sinirli_olc(url: str, host: str, ip: str, strategy: str,
+                       sure: float) -> dict:
+    """`_sync_olc`'u duvar saati sınırıyla çalıştırır; aşılırsa tarayıcıyı ÖLDÜRÜR.
+
+    `wait_for` tek başına yetmez: thread iptal edilemez ve tek worker'lı havuz
+    kilitli kalırdı (sonraki her ölçüm 2×110 sn bekleyip düşerdi). Tarayıcı
+    öldürülünce bekleyen Playwright çağrısı hata verir ve thread serbest kalır.
+    """
+    loop = asyncio.get_running_loop()
+    kimlik: dict = {}
+    fut = loop.run_in_executor(_EXECUTOR, _sync_olc, url, host, ip, strategy, kimlik)
+    try:
+        return await asyncio.wait_for(asyncio.shield(fut), sure)
+    except asyncio.TimeoutError:
+        if kimlik.get("port"):
+            tarayiciyi_oldur(kimlik["port"])
+        # Thread'in kendi finally'sinden çıkmasını bekle — havuz boşalmadan
+        # sıradaki ölçüme geçilmesin
+        await asyncio.wait({fut}, timeout=_OLDURME_BEKLEMESI)
+        raise
 
 
 def _normalize(ham: dict, domain: str, strategy: str) -> dict:

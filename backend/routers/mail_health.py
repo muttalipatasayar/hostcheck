@@ -20,7 +20,7 @@ from mail_analysis import parse_dkim, parse_dmarc, parse_spf
 from net_validation import resolve_public_ips_async
 from rate_limiter import limiter
 from routers.quick_check import ErrorAnalysis, validate_domain
-from routers.dns_toolbox import _dkim_auto_discover, _run_query, analyze_mx
+from routers.dns_toolbox import KesifMesgul, _dkim_auto_discover, _run_query, analyze_mx
 
 router = APIRouter(prefix="/api/mail-health", tags=["mail-health"])
 
@@ -163,6 +163,7 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
 
     # ── DKIM (20) ────────────────────────────────────────────────────────────
     dkim_item = None
+    kesif_mesgul = False
     selector = (payload.dkim_selector or "").strip()
     if selector:
         try:
@@ -172,7 +173,10 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
         if recs:
             dkim_item = (recs[0].value, selector)
     else:
-        found = await _dkim_auto_discover(domain)
+        try:
+            found = await _dkim_auto_discover(domain)
+        except KesifMesgul:
+            found, kesif_mesgul = None, True
         if found:
             recs, sel, _ms = found
             dkim_item = (recs[0].value, sel)
@@ -201,6 +205,14 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
                 detail="Anahtar boyutu çok küçük — güvenlik riski.",
                 score=8, max_score=WEIGHTS["DKIM"],
             ))
+    elif kesif_mesgul:
+        # "Bulunamadı" DEME: bakılamadı. Puan da kesilmez, satır bilgi olur.
+        checks.append(MailCheckItem(
+            label="DKIM", status="info", value="Kontrol edilemedi",
+            detail=("DKIM otomatik keşfi şu anda yoğun. Birkaç saniye sonra tekrar "
+                    "deneyin ya da selector'ı biliyorsanız elle girin."),
+            score=0, max_score=0,
+        ))
     else:
         checks.append(MailCheckItem(
             label="DKIM", status="warning", value="Bulunamadı",
@@ -289,6 +301,11 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
 
     # ── Toplam skor + özet ───────────────────────────────────────────────────
     score = sum(c.score for c in checks)
+    # Ölçülemeyen bölüm (max_score=0, ör. DKIM keşfi meşgul) puan KAYBETTİRMEZ:
+    # skor ölçülebilen bölümlerin ağırlığına göre 100'e ölçeklenir.
+    olasi = sum(c.max_score for c in checks)
+    if 0 < olasi < 100:
+        score = round(score * 100 / olasi)
     if any(c.status == "error" for c in checks):
         overall = "error"
     elif any(c.status == "warning" for c in checks):

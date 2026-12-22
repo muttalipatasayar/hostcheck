@@ -61,7 +61,8 @@ def _sync_screenshot(url: str, pinned_host: str = "", pinned_ip: str = "") -> by
         # sunucusu sessizce sandbox'sız Chromium başlatıyordu ve render
         # edilen sayfayı auth'suz bir uçtan saldırgan seçiyordu.
         _extra = ["--no-sandbox"] if _os.getenv("ENV", "production") == "development" else []
-        _base_args = _extra + ["--disable-dev-shm-usage", "--disable-gpu"]
+        _base_args = _extra + ["--disable-dev-shm-usage", "--disable-gpu",
+                                "--js-flags=--max-old-space-size=512"]
 
         # SSRF kapısı: Chromium'un BÜTÜN trafiği çıkış vekilinden geçer (bkz.
         # egress_proxy). Ana host vekilde doğrulanmış IP'ye sabitlenir —

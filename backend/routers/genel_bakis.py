@@ -30,7 +30,7 @@ from dns_core import kayit_alan_adi
 from rate_limiter import limiter
 from routers import blacklist as bl
 from routers.quick_check import (
-    CheckItem, _hazir, cozulemedi_http, cozulemedi_ssl, do_dns_a, do_dns_mx,
+    _QC_KELEPCE, CheckItem, _hazir, cozulemedi_http, cozulemedi_ssl, do_dns_a, do_dns_mx,
     do_dns_ns, do_http, do_ssl, do_whois, hedef_cozulemiyor_mu, validate_domain,
 )
 
@@ -212,6 +212,12 @@ async def genel_bakis(request: Request, payload: GenelBakisIstegi):
     alt_alan_mi = apex != domain
 
     t0 = time.monotonic()
+    # Hızlı Kontrol'ün kelepçesi: iki uç aynı `_QC_EXECUTOR`'ı paylaşıyor ve
+    # havuz boyu "kelepçe × istek başına thread, kuyruksuz" diye hesaplandı.
+    # Genel Bakış kelepçesiz çağırınca havuz doluyor, WHOIS'in 12 sn'lik
+    # penceresi kuyrukta harcanıp sağlıklı sunucuya "Zaman aşımı" deniyordu.
+    # Sıra beklemek `_TOPLAM_TIMEOUT` penceresinin DIŞINDA.
+    await _QC_KELEPCE.acquire()
     try:
         (whois_i, ns_i, mx_i, eposta_k,
          a_i, ssl_i, http_ikili, blacklist_k) = await asyncio.wait_for(
@@ -237,6 +243,8 @@ async def genel_bakis(request: Request, payload: GenelBakisIstegi):
         )
     except asyncio.TimeoutError:
         raise HTTPException(504, "Kontroller zaman aşımına uğradı — hedef çok yavaş yanıt veriyor.")
+    finally:
+        _QC_KELEPCE.release()
 
     http_i = http_ikili
     http_status = None

@@ -768,24 +768,49 @@ async def do_ssl(domain: str) -> CheckItem:
 _MAX_REDIRECTS = 5
 
 
-async def _safe_get(client: httpx.AsyncClient, url: str) -> httpx.Response:
-    """Yönlendirmeleri ELLE takip eder ve HER adımın hedefini doğrular.
+class _Yanit:
+    """`_safe_get` sonucu: durum, başlıklar ve son URL — GÖVDE YOK."""
+    __slots__ = ("status_code", "headers", "url")
 
-    `follow_redirects=True` bir SSRF kapısıydı: doğrulama yalnızca ilk URL'e
-    bakıyordu, saldırganın sitesi 302 ile http://127.0.0.1:8000/ gösterip
-    paneli iç ağa yönlendirebiliyordu. Her sıçramada hostu yeniden çözüp
-    genel olduğunu doğruluyoruz.
+    def __init__(self, status_code: int, headers, url: str):
+        self.status_code, self.headers, self.url = status_code, headers, url
+
+
+async def _safe_get(client: httpx.AsyncClient, url: str) -> _Yanit:
+    """Yönlendirmeleri ELLE takip eder, HER adımı doğrular ve doğrulanmış IP'ye bağlanır.
+
+    Üç ayrı açık burada kapanıyor:
+
+    * SSRF (yönlendirme): `follow_redirects=True` yalnızca ilk URL'i
+      doğruluyordu; 302 ile http://127.0.0.1:8000/ gösterilebiliyordu.
+    * DNS rebinding: eskiden host doğrulanıyor ama `client.get(url)` adı
+      İKİNCİ kez çözüyordu (TTL=0 ile önce genel IP, sonra 127.0.0.1). Artık
+      bağlantı doğrulanan IP'ye kurulur; `Host` başlığı ve TLS için SNI +
+      sertifika doğrulaması (`sni_hostname`) gerçek host adıyla yapılır.
+    * Bellek tüketimi: `client.get()` gövdenin TAMAMINI belleğe alıyor ve
+      gzip'i açıyordu — 10 MB'lık bir gzip bombası (~10 GB) tek auth'suz
+      istekle süreci OOM'a götürüp bütün SSH/RDP/FTP oturumlarını
+      düşürüyordu. Erişim kontrolü yalnızca durum ve başlık ister; gövde
+      hiç okunmaz (`stream` + okumadan kapatma).
     """
     for _ in range(_MAX_REDIRECTS + 1):
-        host = httpx.URL(url).host
-        await resolve_public_ips_async(host)          # geçersizse HTTPException
-        resp = await client.get(url)
-        if resp.status_code not in (301, 302, 303, 307, 308):
-            return resp
-        location = resp.headers.get("location")
+        u = httpx.URL(url)
+        if u.scheme not in ("http", "https") or not u.host:
+            raise HTTPException(400, "Desteklenmeyen yönlendirme hedefi")
+        port = u.port or (443 if u.scheme == "https" else 80)
+        ip = (await resolve_public_ips_async(u.host, port))[0]   # geçersizse HTTPException
+        host_basligi = u.host if u.port is None else f"{u.host}:{u.port}"
+        uzanti = {"sni_hostname": u.host} if u.scheme == "https" else {}
+        async with client.stream("GET", u.copy_with(host=ip),
+                                 headers={"Host": host_basligi},
+                                 extensions=uzanti) as r:
+            durum, basliklar = r.status_code, r.headers
+        if durum not in (301, 302, 303, 307, 308):
+            return _Yanit(durum, basliklar, url)
+        location = basliklar.get("location")
         if not location:
-            return resp
-        url = str(httpx.URL(url).join(location))
+            return _Yanit(durum, basliklar, url)
+        url = str(u.join(location))
     raise httpx.TooManyRedirects("Çok fazla yönlendirme", request=None)
 
 
@@ -839,8 +864,27 @@ async def _http_sertifikasiz(domain: str, start: float) -> tuple[CheckItem, int 
         ), None
 
 
+# Erişim kontrolünün TOPLAM süresi. httpx `timeout` her okuma/yazma adımına
+# ayrı uygulanır: başlıkları 7 sn'de bir bayt damlatan bir sunucu isteği
+# sonsuza dek tutar ve `_QC_KELEPCE` yuvası hiç boşalmazdı (4 istek Hızlı
+# Kontrol'ü herkes için kilitlerdi).
+_HTTP_TOPLAM_SURE = 25.0
+
+
 async def do_http(domain: str) -> tuple[CheckItem, int | None]:
-    """HTTP durum kodu kontrolü — kodu da döndür (analiz için)"""
+    """HTTP durum kodu kontrolü — kodu da döndür (analiz için)."""
+    try:
+        return await asyncio.wait_for(_do_http(domain), _HTTP_TOPLAM_SURE)
+    except asyncio.TimeoutError:
+        return CheckItem(
+            label="HTTP Erişim",
+            status="error",
+            value="Zaman aşımı",
+            detail=f"Site {int(_HTTP_TOPLAM_SURE)} saniyede yanıtını tamamlamadı",
+        ), None
+
+
+async def _do_http(domain: str) -> tuple[CheckItem, int | None]:
     url = f"https://{domain}"
     start = time.monotonic()
     status_code = None

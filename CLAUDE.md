@@ -248,6 +248,16 @@ Things that will bite you here:
   returns an id, the UI polls `GET /job/{id}`. The job store `_ISLER` is
   in-process, like `rdp._tickets` — it does not survive a reload and needs
   the single worker.
+- **Every job and every browser has a wall clock, and a hung browser is
+  killed, not abandoned.** Sync Playwright calls cannot be cancelled and
+  `page.evaluate` has no timeout: a page running `for(;;){}` used to pin the
+  single `sitespeed` worker until restart. `engine._sinirli_olc` waits with
+  `asyncio.shield` and on timeout calls `egress_proxy.tarayiciyi_oldur(port)`,
+  which finds the Chromium whose command line carries that launch's unique
+  proxy port and SIGKILLs its process group. Jobs are capped by
+  `_IS_AZAMI_SURE`; the sweeper never deletes a running job. The unit runs
+  with `OOMPolicy=continue` so a bloated renderer dies alone instead of the
+  whole service restarting.
 - **The resolution gate runs in the endpoint, not the background task.**
   `validate_domain` is only a format check; `127.0.0.1.nip.io` passes it.
   Queueing first and validating later still failed safely, but wasted a queue

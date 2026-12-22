@@ -49,6 +49,8 @@ event loop'u bu trafiği hiç taşımaz.
 import asyncio
 import concurrent.futures
 import contextlib
+import os
+import signal
 import threading
 import urllib.parse
 from typing import Awaitable, Callable, Optional
@@ -465,3 +467,49 @@ def tarayici_argumanlari(port: int) -> list[str]:
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--disable-quic",
     ]
+
+
+def tarayiciyi_oldur(port: int) -> int:
+    """Bu vekile bağlı Chromium'u (ve süreç grubunu) SIGKILL ile öldürür.
+
+    Neden gerekli: senkron Playwright çağrıları iptal edilemez ve
+    `page.evaluate`'in zaman aşımı yoktur. `for(;;){}` çalıştıran bir sayfa
+    ölçüm thread'ini KALICI olarak kilitliyordu; `asyncio.wait_for` yalnızca
+    bekleyeni bırakır, thread'i değil — tek worker'lı Site Hızı havuzu
+    sunucu yeniden başlayana kadar ölüyordu (bağımsız incelemede yerelde
+    kanıtlandı). Tarayıcı ölünce bekleyen çağrı "Target closed" ile döner ve
+    thread kendi `finally`'sinden çıkar.
+
+    Hangi süreç: her açılışın vekil portu benzersizdir ve Chromium'un ana
+    sürecinin komut satırında `--proxy-server=http://127.0.0.1:<port>` olarak
+    durur (Chromium süreç başlığını yeniden yazar, argümanlar boşlukla
+    birleşmiş tek dizgidir). Playwright tarayıcıyı ayrı süreç grubunda
+    başlatır; zygote/gpu/ağ süreçleri o gruptadır. Dönen değer öldürülen
+    grup sayısıdır.
+    """
+    isaret = f"--proxy-server=http://127.0.0.1:{port}".encode()
+    oldurulen = 0
+    for ad in os.listdir("/proc"):
+        if not ad.isdigit():
+            continue
+        try:
+            with open(f"/proc/{ad}/cmdline", "rb") as f:
+                ham = f.read()
+        except OSError:
+            continue
+        i = ham.find(isaret)
+        if i < 0:
+            continue
+        sonraki = ham[i + len(isaret):i + len(isaret) + 1]
+        if sonraki not in (b"", b" ", b"\0"):      # :3368 ≠ :33689
+            continue
+        pid = int(ad)
+        try:
+            if os.getpgid(pid) == pid:
+                os.killpg(pid, signal.SIGKILL)
+            else:
+                os.kill(pid, signal.SIGKILL)
+            oldurulen += 1
+        except OSError:
+            pass
+    return oldurulen
