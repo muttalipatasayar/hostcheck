@@ -5,6 +5,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
+from net_validation import yonetici_hedefini_coz
 from rate_limiter import limiter
 from ws_utils import TicketStore, check_origin, safe_send
 
@@ -62,8 +63,14 @@ async def create_rdp_session(request: Request, payload: RDPSessionRequest):
     if not hostname or not username:
         raise HTTPException(status_code=400, detail="hostname ve username zorunludur")
 
+    # Hedef kapısı (SSH/FTP ile ortak): panelin kendisine, konteyner
+    # köprülerine (guacd 172.17.0.x) ve metadata'ya bağlanılamaz. guacd'ye
+    # DOĞRULANMIŞ IP verilir — ad verilseydi guacd kendisi yeniden çözerdi
+    # (rebinding). Bilet 60 sn geçerli; çözümleme o pencerenin başında.
+    hedef_ip = await yonetici_hedefini_coz(hostname, payload.port)
+
     ticket = _tickets.issue({
-        "hostname": hostname,
+        "hostname": hedef_ip,
         "port":     str(payload.port),
         "username": username,
         "password": payload.password,
@@ -253,7 +260,7 @@ async def rdp_tunnel(websocket: WebSocket):
                 _guac_encode(
                     "error",
                     f"guacd çalışmıyor ({GUACD_HOST}:{GUACD_PORT}). "
-                    "Docker ile başlatın: docker run -d -p 4822:4822 guacamole/guacd",
+                    "Docker ile başlatın: docker run -d -p 127.0.0.1:4822:4822 guacamole/guacd",
                     "514"
                 ).decode()
             )
@@ -322,6 +329,11 @@ async def rdp_tunnel(websocket: WebSocket):
             else:
                 connect_vals.append(param_map.get(arg, ""))
         await _guac_write(writer, "connect", *connect_vals)
+        # Parola guacd'ye gitti; oturum boyunca (saatlerce) bu çerçevede
+        # durmasın — SSH ve FTP de bağlantıdan sonra siler.
+        params["password"] = ""
+        param_map["password"] = ""
+        connect_vals = None
 
         # 5. ready sinyalini al
         ready_msg = await stream.read_instruction(timeout=15.0)

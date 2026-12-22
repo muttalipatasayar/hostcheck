@@ -55,7 +55,7 @@ import threading
 import urllib.parse
 from typing import Awaitable, Callable, Optional
 
-from net_validation import resolve_public_ips
+from net_validation import kendi_ip_portu_yasak, resolve_public_ips
 
 # ── DNS: vekillere AYRILMIŞ havuz ────────────────────────────────────────────
 # `getaddrinfo` iptal edilemez: `wait_for` dolsa da thread, işletim sisteminin
@@ -234,6 +234,13 @@ class Vekil:
         host = host.lower().rstrip(".")
         if host in self.sabit:
             adresler = [self.sabit[host]]
+            # Sabit IP uçta 443 için doğrulandı. A kaydı bu sunucuyu gösteren
+            # bir alan adı, sayfadan `http://kendi-adi:3048/` isteyerek
+            # sunucunun dışarıya kapalı portuna ulaşmasın.
+            if kendi_ip_portu_yasak(adresler[0], port):
+                if len(self.engellenen) < 50:
+                    self.engellenen.append(f"{host}:{port}")
+                raise Reddedildi(f"{host}:{port} panel sunucusunun kendisi — bu port kapalı")
         else:
             try:
                 adresler = await self._coz(host, port)

@@ -87,6 +87,19 @@ def _ham(port: int, istek: bytes) -> bytes:
     return b"".join(parcalar)
 
 
+@pytest.fixture(autouse=True)
+def _loopback_test_sunuculari(monkeypatch):
+    """Test sunucuları 127.0.0.1'de; vekile `sabit` olarak o verilir. Kendi
+    IP port kuralı (egress_proxy → kendi_ip_portu_yasak) loopback'i "panelin
+    kendisi" sayar — üretimde sabit IP her zaman doğrulanmış GENEL bir
+    adrestir. Kural yalnızca 127.0.0.1 için gevşetilir; başka her IP gerçek
+    kuraldan geçer."""
+    import egress_proxy
+    asil = egress_proxy.kendi_ip_portu_yasak
+    monkeypatch.setattr(egress_proxy, "kendi_ip_portu_yasak",
+                        lambda ip, port: False if str(ip) == "127.0.0.1" else asil(ip, port))
+
+
 # ── 1. Vekil (tarayıcısız) ───────────────────────────────────────────────────
 
 @pytest.mark.parametrize("hedef", ["127.0.0.1", "localhost", "[::1]", "10.0.0.5",
@@ -456,3 +469,17 @@ def test_site_hizi_ic_aga_ulasamaz(sunucular, saldirgan):
     sonuc = engine._sync_olc(saldirgan + "/sayfa", "izinli.test", "127.0.0.1", "desktop")
     assert sonuc["baslik"] == "dis"                  # ölçüm gerçekten yapıldı
     assert sunucular.ic_isabetler() == []
+
+
+def test_sabit_host_kendi_ipde_standart_disi_porta_gidemez(monkeypatch):
+    """A kaydı panel sunucusunu gösteren alan adı: uçta 443 için doğrulandı;
+    sayfa aynı adla :3048'e gidip sunucunun dışarıya kapalı portuna ulaşmasın."""
+    import net_validation as nv
+    kendi = "192.0.2.77"            # bağlanılmaz: ret, bağlantıdan ÖNCE gelmeli
+    monkeypatch.setattr(nv, "yerel_adres_mi", lambda ip: str(ip) == kendi)
+    with tarayici_vekili({"saldirgan.test": kendi}) as v:
+        yanit = _ham(v.port, b"CONNECT saldirgan.test:3048 HTTP/1.1\r\n\r\n")
+    assert yanit.startswith(b"HTTP/1.1 403"), yanit[:80]
+    # Standart port serbest kalmalı — bu sunucudaki siteler ölçülebilsin
+    assert nv.kendi_ip_portu_yasak(kendi, 443) is False
+    assert nv.kendi_ip_portu_yasak(kendi, 3048) is True

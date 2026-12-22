@@ -245,6 +245,8 @@ export default function RDPAccess() {
       security: f.security || 'any',
     })
       .then(({ data }) => {
+        // Şifre sunucuya gitti; bilet alındı — formda/bellekte durmasın
+        setForm(prev => ({ ...prev, password: '' }))
         // Kullanıcı bilet gelene kadar bağlantıyı iptal etmiş olabilir
         if (clientRef.current !== client) return
         client.connect(new URLSearchParams({ ticket: data.ticket }).toString())
@@ -496,7 +498,7 @@ export default function RDPAccess() {
               </span>
               {'  '}
               <code style={{ color: 'var(--on-surface-variant)', background: 'var(--surface-container)', padding: '1px 6px', borderRadius: 4 }}>
-                docker run -d --restart unless-stopped -p 4822:4822 guacamole/guacd
+                docker run -d --restart unless-stopped -p 127.0.0.1:4822:4822 guacamole/guacd
               </code>
             </div>
           </div>

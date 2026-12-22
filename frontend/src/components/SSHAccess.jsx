@@ -137,19 +137,39 @@ export default function SSHAccess() {
 
     ws.onmessage = (ev) => {
       if (!xtermRef.current) return
-      const data = ev.data instanceof ArrayBuffer
-        ? new TextDecoder().decode(ev.data)
-        : ev.data
 
+      // İkili çerçeve = uzak kabuğun HAM çıktısı (backend sözleşmesi, ssh.py).
+      // Hiç yorumlanmaz ve bayt olarak verilir: xterm UTF-8'i akışlı çözer.
+      // Eskiden her çerçeve ayrı TextDecoder'la çözülüyordu — 4 KB sınırına
+      // denk gelen ş/ğ/ı "�" oluyordu — ve çıktıda "başarısız" aranıyordu:
+      // Türkçe bir `systemctl status` satırı oturumu "hata" durumuna düşürüp
+      // formu terminalin üstüne açıyordu (soket açık kalırken).
+      if (ev.data instanceof ArrayBuffer) {
+        xtermRef.current.write(new Uint8Array(ev.data))
+        return
+      }
+
+      // Metin çerçeve = panelin durum mesajı
+      const data = ev.data
       xtermRef.current.write(data)
 
       if (data.includes('Bağlantı kuruldu')) {
         setStatus('connected')
+        // Şifre artık gerekmiyor — sayfa ömrü boyunca bellekte ve formda
+        // durmasın (FTP de böyle yapıyor). Ortak makinede tek tıkla yeniden
+        // bağlanılamasın.
+        setForm(prev => ({ ...prev, password: '' }))
+        // Gerçek terminal boyutunu bildir: uzak PTY 220×50 başlar ve onResize
+        // yalnızca düzen DEĞİŞİNCE tetiklenir
+        const t = xtermRef.current
+        if (t && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'resize', cols: t.cols, rows: t.rows }))
+        }
         // Kaydedilmiş bağlantılara ekle (şifresiz)
         saved.save({ host: f.host.trim(), port: String(f.port || 22), username: f.username.trim() })
       }
 
-      if (data.includes('Hata:') || data.includes('başarısız') || data.includes('hatası')) {
+      if (data.includes('Hata:')) {
         const msg = data.split('Hata:')[1] || data
         fail(msg.replace(/[\r\n]/g, ' ').trim())
       }

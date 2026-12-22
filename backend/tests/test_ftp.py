@@ -112,10 +112,12 @@ class _SahteSunucu:
 @pytest.fixture
 def loopback_izni(monkeypatch):
     """SSRF kapısını YALNIZCA loopback için gevşetir (test sunucusu 127.0.0.1)."""
-    asil = oturum._yasakli_adres
-    asil_yerel = oturum._yerel_ag_hedefi_mi
-    monkeypatch.setattr(oturum, "_yasakli_adres", lambda ip: False if ip.is_loopback else asil(ip))
-    monkeypatch.setattr(oturum, "_yerel_ag_hedefi_mi", lambda ip: False if ip.is_loopback else asil_yerel(ip))
+    # Kapı net_validation'da (SSH/RDP/FTP ortak) — yama oraya yapılır
+    import net_validation as nv
+    asil = nv.yasakli_adres
+    asil_yerel = nv.yerel_ag_hedefi_mi
+    monkeypatch.setattr(nv, "yasakli_adres", lambda ip: False if ip.is_loopback else asil(ip))
+    monkeypatch.setattr(nv, "yerel_ag_hedefi_mi", lambda ip: False if ip.is_loopback else asil_yerel(ip))
 
 
 @pytest.fixture(scope="module")

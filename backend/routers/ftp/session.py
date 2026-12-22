@@ -27,13 +27,10 @@ saniyeliktir; burada canlı bir FTP kontrol bağlantısı oturum boyunca yaşar.
   MAX_SESSIONS=10 (tek operatörlük araç; sızıntı makineyi tüketemesin).
 """
 import asyncio
-import ipaddress
 import os
 import posixpath
 import re
 import secrets
-import socket
-import struct
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -305,98 +302,16 @@ async def _resolve(sess: FtpSession, user_path: str, *, must_exist: bool = True)
 _HOST_RE = re.compile(r"^[A-Za-z0-9._:-]+$")
 
 
-def _yasakli_adres(ip: ipaddress._BaseAddress) -> bool:
-    """Panelin KENDİSİNE ya da ağ altyapısına işaret eden adresler.
-
-    Özel ağlar (10/8, 192.168/16 …) bilerek SERBEST: araç yönetici katmanında
-    (Nginx Basic Auth) ve teknisyenler iç ağdaki hosting sunucularına da
-    bağlanıyor — SSH/RDP uçlarıyla aynı model. Ama loopback'e bağlanmanın
-    meşru bir kullanımı yok: panelin kendi servislerini (guacd 4822, backend
-    8000, veritabanları) tarayan bir port tarayıcıya dönüşürdü. Bulut
-    metadata servisi (169.254.169.254) link-local olarak burada kapanır.
-
-    Bu yalnızca adres SINIFIDIR. Aynı servislere makinenin genel IP'sinden ve
-    konteyner köprülerinden de ulaşılır — onları `_yerel_ag_hedefi_mi` kapatır.
-    """
-    mapped = getattr(ip, "ipv4_mapped", None)
-    if mapped is not None:
-        ip = mapped
-    if isinstance(ip, ipaddress.IPv4Address) and ip in ipaddress.ip_network("0.0.0.0/8"):
-        return True
-    return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved
-
-
-# Konteyner / sanal makine köprüleri: bunların arkasındaki adresler panel
-# sunucusunun KENDİ servisleridir (Docker 127.0.0.1'e yayınlasa bile köprü
-# IP'sinden doğrudan erişilir). tun/tap BİLEREK yok — VPN ile bağlanılan iç
-# ağlardaki hosting sunucuları meşru hedeftir.
-_SANAL_ARAYUZ = re.compile(
-    r"^(docker\d*|br-[0-9a-f]{12}|veth|virbr\d*|lxcbr\d*|lxdbr\d*|cni|podman|flannel|cali|weave|kube-bridge)")
-
-
-def _cikis_arayuzu(ip: ipaddress._BaseAddress, v4_tablo: Optional[str] = None,
-                   v6_tablo: Optional[str] = None) -> Optional[str]:
-    """Çekirdeğin yönlendirme tablosuna göre `ip`'ye giden arayüzün adı.
-
-    En uzun önek eşleşmesi; /proc yoksa (Linux dışı geliştirme) None.
-    Tablolar test için dışarıdan verilebilir.
-    """
-    en_iyi: Optional[tuple[int, str]] = None
-    try:
-        if ip.version == 4:
-            metin = v4_tablo if v4_tablo is not None else open("/proc/net/route").read()
-            for satir in metin.splitlines()[1:]:
-                p = satir.split()
-                if len(p) < 8:
-                    continue
-                hedef = ipaddress.IPv4Address(struct.pack("<L", int(p[1], 16)))
-                maske = ipaddress.IPv4Address(struct.pack("<L", int(p[7], 16)))
-                ag = ipaddress.IPv4Network((hedef, str(maske)), strict=False)
-                if ip in ag and (en_iyi is None or ag.prefixlen > en_iyi[0]):
-                    en_iyi = (ag.prefixlen, p[0])
-        else:
-            metin = v6_tablo if v6_tablo is not None else open("/proc/net/ipv6_route").read()
-            for satir in metin.splitlines():
-                p = satir.split()
-                if len(p) < 10:
-                    continue
-                ag = ipaddress.IPv6Network(
-                    (ipaddress.IPv6Address(bytes.fromhex(p[0])), int(p[1], 16)), strict=False)
-                if ip in ag and (en_iyi is None or ag.prefixlen > en_iyi[0]):
-                    en_iyi = (ag.prefixlen, p[9])
-    except (OSError, ValueError):
-        return None
-    return en_iyi[1] if en_iyi else None
-
-
-def _yerel_adres_mi(ip: ipaddress._BaseAddress) -> bool:
-    """`ip` bu makinenin kendi adreslerinden biri mi (genel IP ve köprü ağ
-    geçitleri dahil)? UDP connect paket GÖNDERMEZ, yalnızca rota seçtirir:
-    hedef yerelse çekirdek kaynak adres olarak hedefin kendisini seçer."""
-    aile = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
-    try:
-        with socket.socket(aile, socket.SOCK_DGRAM) as s:
-            s.connect((str(ip), 9))
-            return ipaddress.ip_address(s.getsockname()[0].split("%", 1)[0]) == ip
-    except OSError:
-        return False
-
-
-def _yerel_ag_hedefi_mi(ip: ipaddress._BaseAddress) -> bool:
-    """Panel sunucusunun kendisi ya da üzerindeki konteyner ağı mı?
-
-    `_yasakli_adres` adres SINIFINA bakar (loopback, link-local…); bu ise
-    makineye özgüdür: 127.0.0.1 kapalıyken aynı servislere sunucunun genel
-    IP'sinden ya da Docker köprüsündeki konteyner IP'sinden ulaşılabiliyordu
-    (Aralık 2026 incelemesi: guacd 127.0.0.1'e yayınlı, 172.17.0.x:4822'den açık).
-    """
-    mapped = getattr(ip, "ipv4_mapped", None)
-    if mapped is not None:
-        ip = mapped
-    if _yerel_adres_mi(ip):
-        return True
-    arayuz = _cikis_arayuzu(ip)
-    return bool(arayuz and _SANAL_ARAYUZ.match(arayuz))
+# Kapı net_validation'a taşındı — SSH ve RDP de aynısını kullanıyor. Eski
+# adlar testler ve okunabilirlik için takma ad olarak duruyor.
+from net_validation import (  # noqa: E402, F401 — takma adlar testler için
+    SANAL_ARAYUZ as _SANAL_ARAYUZ,
+    cikis_arayuzu as _cikis_arayuzu,
+    yasakli_adres as _yasakli_adres,
+    yerel_adres_mi as _yerel_adres_mi,
+    yerel_ag_hedefi_mi as _yerel_ag_hedefi_mi,
+    yonetici_hedefini_coz,
+)
 
 
 def _host_temizle(ham: str) -> str:
@@ -413,43 +328,8 @@ def _host_temizle(ham: str) -> str:
 
 
 async def _hedefi_coz(host: str, port: int) -> str:
-    """Hostu BİR KEZ çözer, yasaklı adresleri reddeder, bağlanılacak IP'yi döndürür.
-
-    Bağlantı bu IP'ye yapılır (hostname'e değil): işletim sistemi ikinci kez
-    çözseydi doğrulama ile bağlantı arasında DNS rebinding penceresi açılırdı.
-    Tek bir adres bile yasaklıysa tamamı reddedilir (round-robin hilesi).
-    """
-    try:
-        adresler = [ipaddress.ip_address(host)]
-    except ValueError:
-        loop = asyncio.get_running_loop()
-        try:
-            bilgiler = await asyncio.wait_for(
-                loop.run_in_executor(
-                    FTP_EXECUTOR, lambda: socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)),
-                DNS_ZAMAN_ASIMI,
-            )
-        except TimeoutError:
-            raise HTTPException(504, f"Alan adı çözümlemesi zaman aşımına uğradı: {host}")
-        except OSError:
-            raise HTTPException(400, f"Alan adı çözümlenemedi: {host}")
-        adresler = []
-        for bilgi in bilgiler:
-            ip = ipaddress.ip_address(bilgi[4][0].split("%", 1)[0])
-            if ip not in adresler:
-                adresler.append(ip)
-        if not adresler:
-            raise HTTPException(400, f"Alan adı çözümlenemedi: {host}")
-    for ip in adresler:
-        if _yasakli_adres(ip):
-            raise HTTPException(
-                400, "Bu adres panel sunucusunun kendisine ya da ağ altyapısına işaret ediyor "
-                     "(loopback / link-local / rezerve) — bağlanılamaz")
-        if _yerel_ag_hedefi_mi(ip):
-            raise HTTPException(
-                400, "Bu adres panel sunucusunun kendisine ya da üzerindeki konteyner ağına "
-                     "işaret ediyor — bağlanılamaz")
-    return str(adresler[0])
+    """Ortak yönetici hedef kapısı — FTP'nin kendi havuzunda ve zaman aşımıyla."""
+    return await yonetici_hedefini_coz(host, port, FTP_EXECUTOR, DNS_ZAMAN_ASIMI)
 
 
 # ── Modeller ──────────────────────────────────────────────────────────────────

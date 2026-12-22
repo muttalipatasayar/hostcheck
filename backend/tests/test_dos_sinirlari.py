@@ -15,6 +15,19 @@ import pytest
 from routers import quick_check as qc
 
 
+@pytest.fixture(autouse=True)
+def _loopback_test_sunuculari(monkeypatch):
+    """Test sunucuları 127.0.0.1'de; vekile `sabit` olarak o verilir. Kendi
+    IP port kuralı (egress_proxy → kendi_ip_portu_yasak) loopback'i "panelin
+    kendisi" sayar — üretimde sabit IP her zaman doğrulanmış GENEL bir
+    adrestir. Kural yalnızca 127.0.0.1 için gevşetilir; başka her IP gerçek
+    kuraldan geçer."""
+    import egress_proxy
+    asil = egress_proxy.kendi_ip_portu_yasak
+    monkeypatch.setattr(egress_proxy, "kendi_ip_portu_yasak",
+                        lambda ip, port: False if str(ip) == "127.0.0.1" else asil(ip, port))
+
+
 async def _sunucu(isle):
     srv = await asyncio.start_server(isle, "127.0.0.1", 0)
     return srv, srv.sockets[0].getsockname()[1]
