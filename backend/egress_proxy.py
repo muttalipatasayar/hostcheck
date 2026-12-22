@@ -29,6 +29,8 @@ Kapsam
   yönde de zorlanır): Chromium aynı vekil bağlantısını başka bir host için
   yeniden kullanamasın.
 * WebRTC UDP'si vekilden geçmez — `tarayici_argumanlari` onu kapatır.
+* Vekile yalnızca servisin kendi kullanıcısının soketleri bağlanabilir
+  (`baglanti_sahibi`): loopback makinedeki diğer kullanıcılara da açıktır.
 
 `sabit` sözlüğü
 ---------------
@@ -49,13 +51,18 @@ event loop'u bu trafiği hiç taşımaz.
 import asyncio
 import concurrent.futures
 import contextlib
+import logging
 import os
 import signal
+import socket
+import struct
 import threading
 import urllib.parse
 from typing import Awaitable, Callable, Optional
 
 from net_validation import kendi_ip_portu_yasak, resolve_public_ips
+
+logger = logging.getLogger(__name__)
 
 # ── DNS: vekillere AYRILMIŞ havuz ────────────────────────────────────────────
 # `getaddrinfo` iptal edilemez: `wait_for` dolsa da thread, işletim sisteminin
@@ -140,6 +147,83 @@ def _govde_boyu(basliklar: list[tuple[str, str]]) -> int:
     return int(next(iter(degerler)))
 
 
+# ── Bağlantı sahibi: vekile yalnızca bu sürecin kullanıcısı bağlanabilir ─────
+# Vekil 127.0.0.1'de dinler; loopback makinedeki HERKESE açıktır. Bu sunucuda
+# www-data (WordPress/PHP siteleri), mysql, redis gibi başka kullanıcılar da
+# koşuyor. Ele geçirilmiş bir eklenti, bir ölçüm sürerken porta bağlanıp
+# hostcheck kimliğiyle dışarı istek atabiliyor ya da 64 bağlantı açıp vekili
+# 503'e kilitleyerek ölçümü bozabiliyordu (22 Ara 2026 incelemesi, 6. madde).
+#
+# Chromium vekil kimlik bilgisini `--proxy-server` bayrağında kabul etmez;
+# Playwright'ın vekil kimlik doğrulaması CDP üzerinden sayfa hedeflerine
+# bağlıdır. Onun yerine çekirdeğe sorulur: bağlanan soketin SAHİBİ kim?
+# Aynı UID'deki bir süreç zaten bu kullanıcının yapabildiği her şeyi
+# yapabildiği için doğru güven sınırı budur.
+#
+# Neden netlink (sock_diag), /proc/net/tcp değil: /proc okuması çekirdekte
+# bütün bağlantı hash tablosunu gezer — bu makinede 7 ms; Site Hızı'nın
+# ölçtüğü her yeni bağlantıya binerdi. sock_diag TAM 4'lü ile tek soketi
+# bulur (`ss` aynı yolu kullanır): ~0,05 ms. Unit'te AF_NETLINK bu yüzden açık.
+_NETLINK_SOCK_DIAG = 4
+_SOCK_DIAG_BY_FAMILY = 20
+_NLMSG_ERROR = 2
+_NLM_F_REQUEST = 1
+_INET_DIAG_NOCOOKIE = 0xFFFFFFFF
+_NLMSG_BASLIK = struct.Struct("=IHHII")
+_DIAG_ISTEK = struct.Struct("=BBBBI")
+_DIAG_YANIT_BOYU = 72              # inet_diag_msg
+
+
+def _sockid(kaynak: tuple, hedef: tuple) -> bytes:
+    """inet_diag_sockid (IPv4): portlar ağ sırasında, adresler 16 bayt."""
+    return (struct.pack("!HH", kaynak[1], hedef[1])
+            + socket.inet_aton(kaynak[0]) + bytes(12)
+            + socket.inet_aton(hedef[0]) + bytes(12)
+            + struct.pack("=III", 0, _INET_DIAG_NOCOOKIE, _INET_DIAG_NOCOOKIE))
+
+
+def baglanti_sahibi(istemci: tuple, vekil: tuple) -> Optional[int]:
+    """Vekile bağlanan TCP soketinin sahibinin UID'si; belirlenemezse None.
+
+    `istemci` = vekil tarafındaki soketin peername'i, `vekil` = sockname.
+    Sorgu İSTEMCİNİN soketini arar (kaynak=istemci, hedef=vekil). Ters yön
+    vekilin kendi kabul ettiği soketi bulur — o her zaman bizimdir ve kontrol
+    her şeyi geçirirdi; test bunu kapanmış istemciyle ayırt eder.
+
+    Sahibini kapatmış (yetim) soketin çekirdekteki uid'i 0, inode'u 0'dır:
+    inode 0 ise sahip yok sayılır — yoksa servis root koşsaydı "bağlan, yaz,
+    hemen kapat" geçerdi. Bulunamayan, IPv4-eşlenmiş IPv6 soketten gelen ya da
+    netlink'i açılamayan her durum None: çağıran REDDEDER.
+    """
+    try:
+        istek = _DIAG_ISTEK.pack(socket.AF_INET, socket.IPPROTO_TCP, 0, 0,
+                                 0xFFFFFFFF) + _sockid(istemci, vekil)
+        nl = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, _NETLINK_SOCK_DIAG)
+    except (OSError, AttributeError, ValueError):
+        return None
+    try:
+        nl.settimeout(1.0)
+        nl.send(_NLMSG_BASLIK.pack(_NLMSG_BASLIK.size + len(istek),
+                                   _SOCK_DIAG_BY_FAMILY, _NLM_F_REQUEST, 1, 0) + istek)
+        yanit = nl.recv(8192)
+    except OSError:
+        return None
+    finally:
+        nl.close()
+    if len(yanit) < _NLMSG_BASLIK.size + _DIAG_YANIT_BOYU:
+        return None
+    _, tur, _, _, _ = _NLMSG_BASLIK.unpack_from(yanit)
+    if tur != _SOCK_DIAG_BY_FAMILY:
+        return None
+    govde = yanit[_NLMSG_BASLIK.size:]
+    # Çekirdeğin döndürdüğü soket sorduğumuz soket mi (portlar + adresler;
+    # arayüz indeksi SO_BINDTODEVICE ile dolu gelebilir, karşılaştırılmaz)
+    if govde[4:4 + 36] != _sockid(istemci, vekil)[:36]:
+        return None
+    uid, inode = struct.unpack_from("=II", govde, 64)
+    return uid if inode else None
+
+
 async def _iptal(gorevler) -> None:
     for g in gorevler:
         g.cancel()
@@ -164,6 +248,9 @@ class Vekil:
         self._kelepce: Optional[asyncio.Semaphore] = None
         self._dns_kelepce: Optional[asyncio.Semaphore] = None
         self.port = 0
+        # Vekile yalnızca bu kullanıcı bağlanabilir (bkz. baglanti_sahibi)
+        self._uid = os.geteuid()
+        self._yabanci_loglandi = False
         # Teşhis için: reddedilen hedefler (sınırlı)
         self.engellenen: list[str] = []
 
@@ -204,6 +291,10 @@ class Vekil:
         gorev = asyncio.current_task()
         self._gorevler.add(gorev)
         try:
+            # İLK iş: tek bayt okunmadan, kotadan yer ayrılmadan. Yabancıya
+            # yanıt yazılmaz — portun ne olduğunu bile öğrenmesin.
+            if not self._sahibi_biz_miyiz(yazici):
+                return
             if self._kelepce.locked():
                 await self._hata(yazici, 503, "Çok fazla eşzamanlı bağlantı")
                 return
@@ -218,6 +309,22 @@ class Vekil:
             self._gorevler.discard(gorev)
             with contextlib.suppress(Exception):
                 yazici.close()
+
+    def _sahibi_biz_miyiz(self, yazici) -> bool:
+        istemci = yazici.get_extra_info("peername")
+        yerel = yazici.get_extra_info("sockname")
+        sahip = None
+        if istemci and yerel:
+            sahip = baglanti_sahibi(istemci[:2], yerel[:2])
+        if sahip == self._uid:
+            return True
+        if not self._yabanci_loglandi:
+            self._yabanci_loglandi = True
+            # None hep dönüyorsa büyük olasılıkla unit'te AF_NETLINK yok:
+            # o zaman ekran görüntüsü / Site Hızı da hiç çalışmaz.
+            logger.warning("Tarayıcı vekili: sahibi doğrulanamayan bağlantı "
+                           "reddedildi (uid=%s, beklenen %s)", sahip, self._uid)
+        return False
 
     async def _hata(self, yazici, kod: int, mesaj: str) -> None:
         govde = f"HostCheck vekili: {mesaj}\n".encode()

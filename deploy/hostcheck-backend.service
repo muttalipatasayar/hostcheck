@@ -79,10 +79,13 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
-# AF_NETLINK yok: Chromium ağ değişikliği bildirimi için netlink açmayı dener,
-# açamayınca uyarı yazar ve devam eder (dağıtım betiği bunu kurulumdan önce
-# aynı kısıtlarla Chromium başlatarak doğrular).
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK ŞART (22 Ara 2026, 6. madde): tarayıcı vekili kendisine bağlanan
+# soketin sahibini çekirdeğe sock_diag ile sorar ve yalnızca bu kullanıcıyı
+# kabul eder (egress_proxy.baglanti_sahibi). Netlink olmadan sorgu hiç
+# yanıt alamaz ve vekil HER bağlantıyı reddeder: ekran görüntüsü ve Site Hızı
+# tamamen durur. Yetkisiz netlink yalnızca okur (rota/soket listesi —
+# /proc/net'te zaten herkese açık); değişiklik CAP_NET_ADMIN ister, yok.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 # NOT: PrivateDevices / RestrictNamespaces EKLENMEDİ — Chromium sandbox'ı
 # user namespace ve /dev/shm ister; bunlar ekran görüntüsü aracını kırar.

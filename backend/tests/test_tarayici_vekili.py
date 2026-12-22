@@ -318,6 +318,106 @@ def test_dns_kelepcesi_thread_bitene_kadar_tutulur(monkeypatch):
     assert en_cok[0] <= egress_proxy._VEKIL_BASI_DNS, en_cok[0]
 
 
+# ── Bağlantı sahibi (6. madde) ───────────────────────────────────────────────
+# Vekil 127.0.0.1'de; makinedeki diğer kullanıcılar (www-data, mysql…) da
+# bağlanabiliyordu. Yalnızca servisin kendi UID'si kabul edilir. Yukarıdaki
+# bütün testler ve tarayıcı testleri GERÇEK kontrolden geçerek çalışır —
+# aynı kullanıcının bağlantısının reddedilmediğinin kanıtı onlardır.
+
+def _bagli_cift():
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+    istemci = socket.create_connection(srv.getsockname())
+    kabul, _ = srv.accept()
+    srv.close()
+    return istemci, kabul
+
+
+def test_baglanti_sahibi_kendi_soketini_bulur():
+    from egress_proxy import baglanti_sahibi
+    istemci, kabul = _bagli_cift()
+    try:
+        assert baglanti_sahibi(kabul.getpeername(), kabul.getsockname()) == os.geteuid()
+    finally:
+        istemci.close()
+        kabul.close()
+
+
+def test_baglanti_sahibi_istemcinin_soketine_bakar():
+    """Yön hatası her şeyi geçirirdi: vekilin KABUL ettiği soket hep bizimdir.
+
+    İstemci kapanınca onun soketi yetim kalır (uid 0, inode 0), vekil
+    tarafındaki soket ise hâlâ bizimdir. Doğru yön → None; ters yön → uid.
+    Aynı durum "bağlan, isteği yaz, hemen kapat" saldırısıdır.
+    """
+    import time as _time
+    from egress_proxy import baglanti_sahibi
+    istemci, kabul = _bagli_cift()
+    try:
+        peer, yerel = kabul.getpeername(), kabul.getsockname()
+        istemci.close()
+        _time.sleep(0.05)
+        assert baglanti_sahibi(peer, yerel) is None
+        assert baglanti_sahibi(yerel, peer) == os.geteuid()   # ters yön: vekilin soketi
+    finally:
+        kabul.close()
+
+
+def test_baglanti_sahibi_olmayan_soket_none():
+    from egress_proxy import baglanti_sahibi
+    assert baglanti_sahibi(("127.0.0.1", 1), ("127.0.0.1", 2)) is None
+
+
+@pytest.mark.parametrize("sahip", [4242, None])
+def test_yabanci_kullanici_vekili_kullanamaz(monkeypatch, sunucular, sahip):
+    """Başka UID (ya da belirlenemeyen sahip): tek bayt yanıt yok, hedefe
+    bağlantı yok, istek okunmadan kapanır."""
+    import time as _time
+    import egress_proxy
+    monkeypatch.setattr(egress_proxy, "baglanti_sahibi", lambda i, v: sahip)
+    port = sunucular.ac("dis", lambda h: _yanit(h, b"gizli"))
+    with tarayici_vekili({"izinli.test": "127.0.0.1"}) as v:
+        bas = _time.monotonic()
+        try:
+            yanit = _ham(v.port, f"GET http://izinli.test:{port}/ HTTP/1.1\r\n"
+                                 f"Host: izinli.test\r\n\r\n".encode())
+        except ConnectionResetError:
+            yanit = b""      # okunmamış veriyle kapatılan soket RST yollar — o da ret
+        assert yanit == b""
+        # İstek hiç gönderilmese de başlık süresini (10 sn) beklemeden kapanır
+        with socket.create_connection(("127.0.0.1", v.port), timeout=5) as s:
+            assert s.recv(1) == b""
+        assert _time.monotonic() - bas < 3
+    assert sunucular.isabet == []
+
+
+def test_yabanci_baglantilar_kotayi_doldurmaz(monkeypatch, sunucular):
+    """Yabancının açık tuttuğu bağlantılar 64'lük kotadan yer kaplamaz;
+    bizim isteğimiz 503 almaz."""
+    import egress_proxy
+    gercek = egress_proxy.baglanti_sahibi
+    yabanci_portlar = set()
+    monkeypatch.setattr(egress_proxy, "baglanti_sahibi",
+                        lambda i, v: 4242 if i[1] in yabanci_portlar else gercek(i, v))
+    port = sunucular.ac("dis", lambda h: _yanit(h, b"tamam"))
+    acik = []
+    with tarayici_vekili({"izinli.test": "127.0.0.1"}) as v:
+        try:
+            for _ in range(egress_proxy._ESZAMANLI_SINIR + 36):
+                s = socket.socket()
+                s.bind(("127.0.0.1", 0))
+                yabanci_portlar.add(s.getsockname()[1])
+                s.connect(("127.0.0.1", v.port))
+                acik.append(s)
+            yanit = _ham(v.port, f"GET http://izinli.test:{port}/ HTTP/1.1\r\n"
+                                 f"Host: izinli.test\r\n\r\n".encode())
+        finally:
+            for s in acik:
+                s.close()
+    assert yanit.split(b" ", 2)[1] == b"200", yanit[:60]
+
+
 def test_vekil_kapaninca_port_kapanir():
     with tarayici_vekili() as v:
         port = v.port
