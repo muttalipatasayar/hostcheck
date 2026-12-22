@@ -17,6 +17,7 @@ from pydantic import BaseModel
 import dns_core
 from error_analysis import get_error_by_key
 from mail_analysis import parse_dkim, parse_dmarc, parse_spf
+from net_validation import resolve_public_ips_async
 from rate_limiter import limiter
 from routers.quick_check import ErrorAnalysis, validate_domain
 from routers.dns_toolbox import _dkim_auto_discover, _run_query, analyze_mx
@@ -67,10 +68,21 @@ async def _get_egress_ip() -> Optional[str]:
 
 
 async def _smtp_banner(host: str) -> Optional[str]:
-    """25 portuna bağlanıp SMTP karşılama satırını okur; olmazsa None."""
+    """25 portuna bağlanıp SMTP karşılama satırını okur; olmazsa None.
+
+    SSRF kapısı: `host` kullanıcının verdiği alan adı DEĞİL, o alan adının
+    MX KAYDIDIR — yani alan adının sahibi tarafından belirlenir.
+    `saldirgan.com MX 10 127.0.0.1.nip.io` yayınlayan biri, paneli iç 25
+    portuna bağlatıp okunan banner'ı yanıtta geri alabiliyordu. DNS
+    yanıtından türeyen her hedef kullanıcı girdisi sayılmalıdır.
+    """
+    try:
+        ips = await resolve_public_ips_async(host, 25)
+    except Exception:
+        return None
     try:
         reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, 25), timeout=SMTP_TIMEOUT)
+            asyncio.open_connection(ips[0], 25), timeout=SMTP_TIMEOUT)
         banner = await asyncio.wait_for(reader.readline(), timeout=SMTP_TIMEOUT)
         writer.close()
         return banner.decode("utf-8", errors="replace").strip() or None

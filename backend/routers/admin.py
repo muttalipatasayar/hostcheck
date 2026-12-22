@@ -10,13 +10,16 @@ WebSocket el sıkışmaları Authorization başlığını otomatik taşır.
 Prod'da bu prefix (/api/admin, /api/ssh, /api/rdp, /api/ftp) Nginx'te
 auth_basic ile korunur; bu binding hâlâ 127.0.0.1'dir.
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+
+from rate_limiter import limiter
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 @router.get("/ping")
-async def ping():
+@limiter.limit("60/minute")
+async def ping(request: Request):
     """Reverse proxy auth'unu tetiklemek için hafif uç. Proxy isteği buraya
     ilettiyse kimlik zaten doğrulanmıştır."""
     return {"ok": True, "scope": "admin"}

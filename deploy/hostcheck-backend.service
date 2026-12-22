@@ -66,6 +66,23 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
 ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# AF_NETLINK yok: Chromium ağ değişikliği bildirimi için netlink açmayı dener,
+# açamayınca uyarı yazar ve devam eder (dağıtım betiği bunu kurulumdan önce
+# aynı kısıtlarla Chromium başlatarak doğrular).
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# NOT: PrivateDevices / RestrictNamespaces EKLENMEDİ — Chromium sandbox'ı
+# user namespace ve /dev/shm ister; bunlar ekran görüntüsü aracını kırar.
+#
+# Bu satırlar bir kez yalnızca /opt/hostcheck/deploy kopyasında kaldı ve
+# depodaki unit canlıya kurulunca sessizce düştü (22 Ara 2026 incelemesi).
+# Unit'i değiştiren herkes canlıdakiyle karşılaştırsın:
+#   systemctl cat hostcheck-backend | diff - deploy/hostcheck-backend.service
 
 [Install]
 WantedBy=multi-user.target

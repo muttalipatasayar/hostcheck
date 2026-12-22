@@ -4,13 +4,18 @@ import json
 import paramiko
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from ws_utils import safe_send
+from ws_utils import check_origin, safe_send
 
 router = APIRouter(prefix="/api/ssh", tags=["ssh"])
 
 
 @router.websocket("/ws")
 async def ssh_terminal(websocket: WebSocket):
+    # CSWSH koruması — accept()'ten ÖNCE. WS el sıkışması Same-Origin
+    # Policy'ye tabi değildir ve CORSMiddleware WS'i görmez; Basic Auth ise
+    # tarayıcı tarafından cross-origin el sıkışmaya da otomatik eklenir.
+    if not await check_origin(websocket):
+        return
     await websocket.accept()
     ssh = None
     channel = None
@@ -105,8 +110,9 @@ async def ssh_terminal(websocket: WebSocket):
                     try:
                         parsed = json.loads(text)
                         if parsed.get("type") == "resize":
-                            cols = int(parsed.get("cols", 220))
-                            rows = int(parsed.get("rows", 50))
+                            # Aralık kelepçesi — uçsuz değerler uzak pty'ye iletilmesin
+                            cols = max(20, min(int(parsed.get("cols", 220)), 500))
+                            rows = max(5, min(int(parsed.get("rows", 50)), 200))
                             channel.resize_pty(width=cols, height=rows)
                     except (json.JSONDecodeError, ValueError, KeyError):
                         channel.send(text.encode())

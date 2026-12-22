@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 from pydantic import BaseModel, Field
 
 from rate_limiter import limiter
-from ws_utils import TicketStore, safe_send
+from ws_utils import TicketStore, check_origin, safe_send
 
 router = APIRouter(prefix="/api/rdp", tags=["rdp"])
 logger = logging.getLogger(__name__)
@@ -76,7 +76,8 @@ async def create_rdp_session(request: Request, payload: RDPSessionRequest):
 
 
 @router.get("/guacd-status")
-async def guacd_status():
+@limiter.limit("30/minute")
+async def guacd_status(request: Request):
     """guacd erişilebilir mi? — 'bağlanmıyor' şikayetlerinin bir numaralı nedeni
     guacd'ın hiç çalışmıyor olması; form bunu bağlantı denemeden gösterir."""
     try:
@@ -219,6 +220,9 @@ async def rdp_tunnel(websocket: WebSocket):
     # alt-protokolü GERİ BİLDİRMEZSE tarayıcı el sıkışmayı reddeder ve bağlantı
     # hiç kurulamaz ("Error during WebSocket handshake"). RDP'nin bugüne kadar
     # hiç çalışmamasının kök nedeni buydu.
+    # CSWSH koruması — accept()'ten ÖNCE (gerekçe: ssh.py'deki aynı kontrol)
+    if not await check_origin(websocket):
+        return
     await websocket.accept(subprotocol="guacamole")
     writer = None
 
@@ -409,10 +413,17 @@ async def rdp_tunnel(websocket: WebSocket):
     except WebSocketDisconnect:
         pass
     except Exception as exc:
+        # Ham istisna metni tarayıcıya GÖNDERİLMEZ: sunucu dosya yollarını,
+        # iç host adlarını ve kütüphane detaylarını sızdırır. Detay loga gider.
         logger.exception("RDP tunnel hatası: %s", exc)
         await safe_send(
             websocket,
-            _guac_encode("error", str(exc), "514").decode()
+            _guac_encode(
+                "error",
+                "RDP bağlantısında beklenmeyen bir hata oluştu. "
+                "Sunucu loglarını kontrol edin.",
+                "514",
+            ).decode()
         )
     finally:
         if writer:
