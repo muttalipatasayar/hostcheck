@@ -10,8 +10,9 @@ aracının kendi 2 worker'lık havuzu zaten var. Üçüncü bir Chromium'un ayn�
 anda ayağa kalkması OOM riski demek.
 
 SSRF: hedef önce `validate_domain` (format) sonra `resolve_public_ips_async`
-(çözümleme) kapısından geçer, Chromium ana hostu doğrulanmış IP'ye pinlenir
-ve HER alt istek `make_playwright_route_guard` ile süzülür.
+(çözümleme) kapısından geçer. Chromium'un bütün trafiği `egress_proxy`
+vekilinden geçer: vekil ana hostu doğrulanmış IP'ye sabitler, diğer her
+hedefi (yönlendirme, alt kaynak, WebSocket) bağlantı anında yeniden doğrular.
 """
 
 import asyncio
@@ -21,7 +22,12 @@ import pathlib
 import urllib.parse
 
 from dns_core import kayit_alan_adi
-from net_validation import make_playwright_route_guard, resolve_public_ips_async
+from egress_proxy import tarayici_argumanlari, tarayici_vekili
+from net_validation import (
+    TARAYICI_BAGLAM_SECENEKLERI,
+    guvenli_tarayici_baglami,
+    resolve_public_ips_async,
+)
 
 _HERE = pathlib.Path(__file__).parent
 _WEB_VITALS = (_HERE / "vendor" / "web-vitals.attribution.iife.js").read_text(encoding="utf-8")
@@ -173,9 +179,6 @@ def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
     args = extra + [
         "--disable-dev-shm-usage",
         "--disable-gpu",
-        # Ana hostu doğrulanmış IP'ye pinle → doğrulama ile gezinme arasındaki
-        # DNS rebinding penceresi kapanır. EXCLUDE'lar yerel isimleri de keser.
-        f"--host-resolver-rules=MAP {host} {ip},EXCLUDE localhost,EXCLUDE *.local",
     ]
 
     # CDP'den toplanan gerçek tel boyutları: response.body() decode edilmiş
@@ -184,8 +187,13 @@ def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
     istek_bilgi: dict[str, dict] = {}
     basarisiz: list[dict] = []
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=args)
+    # SSRF kapısı: Chromium'un BÜTÜN trafiği çıkış vekilinden geçer (bkz.
+    # egress_proxy) — yönlendirme, WebSocket, Service Worker ve popup dahil.
+    # Ana host vekilde doğrulanmış IP'ye sabitlenir; zamanlama fazları da aynı
+    # IP'yi ölçtüğü için iki ölçüm aynı sunucuyu görür.
+    with sync_playwright() as p, tarayici_vekili({host: ip}) as vekil:
+        browser = p.chromium.launch(
+            headless=True, args=args + tarayici_argumanlari(vekil.port))
         try:
             context = browser.new_context(
                 viewport=cihaz["viewport"],
@@ -194,11 +202,10 @@ def _sync_olc(url: str, host: str, ip: str, strategy: str) -> dict:
                 has_touch=cihaz["mobil"],
                 user_agent=cihaz["ua"],
                 ignore_https_errors=True,
+                **TARAYICI_BAGLAM_SECENEKLERI,
             )
+            guvenli_tarayici_baglami(context)
             page = context.new_page()
-
-            # SSRF kapısı — her alt istek doğrulanır (paylaşılan primitif)
-            page.route("**/*", make_playwright_route_guard())
 
             # Ölçüm scripti navigasyondan ÖNCE kurulmalı; sonra enjekte
             # edilirse LCP/CLS gözlemcileri ilk boyamaları kaçırır.

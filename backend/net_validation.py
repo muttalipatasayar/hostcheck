@@ -152,51 +152,59 @@ async def assert_public_target(host: str, port: int = 0) -> str:
     return (await resolve_public_ips_async(host, port))[0]
 
 
-# ── Playwright route guard (tarayıcı tabanlı uçların SSRF kapısı) ─────────────
+# ── Tarayıcı tabanlı uçların SSRF kapısı ──────────────────────────────────────
 #
-# `--host-resolver-rules` YALNIZCA ana hostu pinler. Sayfa bir yönlendirme,
-# iframe veya alt kaynak ile başka bir isme gidip oradan iç ağa ulaşabilir —
-# ve sonuç (PNG, ölçüm, DOM) kullanıcıya döner. Bu kanca tarayıcının yaptığı
-# HER isteği süzer.
+# ASIL KAPI `egress_proxy.py`'dir: Chromium bütün trafiğini oradan geçirir,
+# vekil her bağlantıda hedefi çözüp doğrular ve doğrulanmış IP'ye bağlanır.
+# Yönlendirme, WebSocket, Service Worker, popup ve rebinding'i yalnızca o
+# kapatır — `page.route` kancası bunların hiçbirini görmüyordu (22 Ara 2026,
+# yerelde kanıtlandı).
 #
-# `screenshot.py` ve `routers/site_speed/engine.py` ikisi de buradan import
-# eder. İki ayrı kopya tutulsaydı biri yamalanıp diğeri unutulduğunda sessiz
-# bir SSRF açığı kalırdı.
+# Aşağıdaki kanca ikinci, UCUZ bir katmandır: DNS çözmez (eskiden çözüyordu
+# ve Playwright'ın tek dağıtım thread'ini her yeni hostta blokluyordu),
+# yalnızca http(s) dışı şemaları ve iç adres literallerini erkenden keser.
+#
+# `screenshot.py` ve `routers/site_speed/engine.py` ikisi de
+# `guvenli_tarayici_baglami()` üzerinden ikisini birden kurar. İki ayrı kopya
+# tutulsaydı biri yamalanıp diğeri unutulduğunda sessiz bir SSRF açığı kalırdı.
+
+_IZINLI_SEMALAR = {"http", "https"}
+
 
 def make_playwright_route_guard():
-    """Genel olmayan adrese giden her isteği iptal eden Playwright kancası.
-
-    Çözümlemeler ÇAĞRI BAŞINA önbelleklenir — önbellek kapanışta tutulur,
-    modül seviyesinde DEĞİL: aynı executor'da iki ölçüm paralel çalışabilir
-    ve paylaşılan bir sözlük yarış durumu üretirdi.
-
-    Kanca Playwright'ın kendi thread'inde çalıştığından bloklayıcı
-    `getaddrinfo` burada güvenlidir (event loop'u tutmaz).
-    """
-    cache: dict[str, bool] = {}
+    """http(s) dışı şemaları ve genel olmayan IP literallerini iptal eden kanca."""
 
     def guard(route, request):
         try:
-            host = urllib.parse.urlparse(request.url).hostname or ""
-            if not host:
+            u = urllib.parse.urlsplit(request.url)
+            if u.scheme not in _IZINLI_SEMALAR or not u.hostname:
                 route.abort()
                 return
-            allowed = cache.get(host)
-            if allowed is None:
-                try:
-                    ipaddress.ip_address(host)
-                    addrs = [host]
-                except ValueError:
-                    addrs = [i[4][0] for i in
-                             socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)]
-                allowed = bool(addrs) and all(is_public_ip(a) for a in addrs)
-                cache[host] = allowed
-            if allowed:
-                route.continue_()
-            else:
+            try:
+                literal = ipaddress.ip_address(u.hostname)
+            except ValueError:
+                literal = None
+            if literal is not None and not is_public_ip(literal):
                 route.abort()
+                return
+            route.continue_()
         except Exception:
-            # Şüphe hâlinde reddet — çözümlenemeyen host geçirilmez
+            # Şüphe hâlinde reddet
             route.abort()
 
     return guard
+
+
+# Context seçenekleri — iki tarayıcı ucu da aynı değerleri kullanır.
+#   service_workers="block": SW istekleri vekilden geçse de ölçüme kalıcı
+#   durum (önbellek) sokar ve popup/arka plan isteği üretebilir; kapalı tutulur.
+TARAYICI_BAGLAM_SECENEKLERI = {"service_workers": "block"}
+
+
+def guvenli_tarayici_baglami(context) -> None:
+    """Kancayı CONTEXT seviyesinde kurar — popup'lar da kapsansın.
+
+    `page.route` yalnızca o sayfayı kapsar; `window.open` ile açılan sayfa
+    ayrı bir Page'dir ve kancasız kalırdı.
+    """
+    context.route("**/*", make_playwright_route_guard())

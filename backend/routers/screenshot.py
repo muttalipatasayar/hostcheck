@@ -5,7 +5,12 @@ import time
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
-from net_validation import make_playwright_route_guard, resolve_public_ips_async
+from egress_proxy import tarayici_argumanlari, tarayici_vekili
+from net_validation import (
+    TARAYICI_BAGLAM_SECENEKLERI,
+    guvenli_tarayici_baglami,
+    resolve_public_ips_async,
+)
 from rate_limiter import limiter
 from routers.quick_check import validate_domain
 
@@ -58,53 +63,47 @@ def _sync_screenshot(url: str, pinned_host: str = "", pinned_ip: str = "") -> by
         _extra = ["--no-sandbox"] if _os.getenv("ENV", "production") == "development" else []
         _base_args = _extra + ["--disable-dev-shm-usage", "--disable-gpu"]
 
-        # Ana hostu doğrulanmış IP'ye pinle → doğrulama ile gezinme arasındaki
-        # DNS rebinding penceresi kapanır. EXCLUDE'lar yerel isimlerin
-        # çözülmesini de engeller.
-        if pinned_host and pinned_ip:
-            _base_args.append(
-                f"--host-resolver-rules=MAP {pinned_host} {pinned_ip},"
-                "EXCLUDE localhost,EXCLUDE *.local"
-            )
+        # SSRF kapısı: Chromium'un BÜTÜN trafiği çıkış vekilinden geçer (bkz.
+        # egress_proxy). Ana host vekilde doğrulanmış IP'ye sabitlenir —
+        # doğrulama ile gezinme arasındaki rebinding penceresi kapanır.
+        sabit = {pinned_host: pinned_ip} if pinned_host and pinned_ip else {}
+        with tarayici_vekili(sabit) as vekil:
+            args = _base_args + tarayici_argumanlari(vekil.port)
+            for launch_opts in [
+                {"channel": "msedge", "headless": True},
+                {"headless": True},
+            ]:
+                try:
+                    browser = p.chromium.launch(**launch_opts, args=args)
+                    break
+                except Exception:
+                    continue
 
-        for launch_opts in [
-            {"channel": "msedge", "headless": True},
-            {"headless": True},
-        ]:
+            if browser is None:
+                raise RuntimeError("Tarayıcı başlatılamadı")
+
             try:
-                browser = p.chromium.launch(
-                    **launch_opts,
-                    args=_base_args,
+                context = browser.new_context(
+                    viewport={"width": 1280, "height": 720},
+                    user_agent=(
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
+                    ),
+                    **TARAYICI_BAGLAM_SECENEKLERI,
                 )
-                break
-            except Exception:
-                continue
+                guvenli_tarayici_baglami(context)
+                page = context.new_page()
 
-        if browser is None:
-            raise RuntimeError("Tarayıcı başlatılamadı")
+                # Font dosyalarını blokla — hız için
+                page.route("**/*.{woff,woff2,ttf,otf}", lambda r: r.abort())
 
-        try:
-            context = browser.new_context(
-                viewport={"width": 1280, "height": 720},
-                user_agent=(
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0"
-                ),
-            )
-            page = context.new_page()
-
-            # Font dosyalarını blokla — hız için
-            page.route("**/*.{woff,woff2,ttf,otf}", lambda r: r.abort())
-            # SSRF kapısı: iç adrese giden her isteği iptal et
-            page.route("**/*", make_playwright_route_guard())
-
-            page.goto(url, timeout=12000, wait_until="domcontentloaded")
-            page.wait_for_timeout(1000)  # JS render için 1 sn bekle
-            screenshot = page.screenshot(type="png", full_page=False)
-            return screenshot
-        finally:
-            browser.close()
+                page.goto(url, timeout=12000, wait_until="domcontentloaded")
+                page.wait_for_timeout(1000)  # JS render için 1 sn bekle
+                screenshot = page.screenshot(type="png", full_page=False)
+                return screenshot
+            finally:
+                browser.close()
 
 
 @router.get("/{domain:path}")
