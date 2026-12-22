@@ -4,9 +4,13 @@ import re
 import time
 from typing import Optional
 
+import dns.dnssec
+import dns.exception
+import dns.flags
+import dns.rdataclass
+import dns.rdatatype
 import dns.resolver
 import dns.reversename
-import dns.rdatatype
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
@@ -111,7 +115,10 @@ def analyze_spf(txt: str) -> str:
         '+all': '🔓 Açık (Pass) — tüm sunuculardan gönderime izin verilir (zayıf ayar)',
         '?all': 'ℹ Nötr — politika belirtilmemiş',
     }
-    result = policy_map.get(parsed['policy'], 'Politika mekanizması bulunamadı')
+    if parsed['policy'] is None and parsed['redirects']:
+        result = f"↪ Politika {parsed['redirects'][0]} kaydına devredilmiş (redirect=)"
+    else:
+        result = policy_map.get(parsed['policy'], 'Politika mekanizması bulunamadı')
     details = []
     if parsed['includes']:
         details.append(f"İzin verilen servisler: {', '.join(parsed['includes'])}")
@@ -145,13 +152,20 @@ def analyze_dkim(txt: str, selector: str) -> str:
     if not parsed['valid']:
         return f"❌ Selector '{selector}' geçersiz — public key (p=) eksik veya anahtar iptal edilmiş"
 
+    if not parsed['anahtar_cozuldu']:
+        return (f"❌ Selector '{selector}' — p= değeri geçerli bir {parsed['algorithm']} anahtarı "
+                "değil; alıcı sunucular imzayı doğrulayamaz")
+
     key_bits = parsed['key_bits']
-    if key_bits >= 2048:
-        health = f"✅ DKIM geçerli ve sağlıklı — güçlü anahtar (~{key_bits} bit)"
+    if parsed['ed25519']:
+        health = ("✅ DKIM geçerli — Ed25519 anahtarı (RFC 8463, güçlü). Bazı alıcılar Ed25519'u "
+                  "henüz doğrulamadığı için yanında bir RSA imzası da önerilir")
+    elif key_bits >= 2048:
+        health = f"✅ DKIM geçerli ve sağlıklı — güçlü anahtar ({key_bits} bit)"
     elif key_bits >= 1024:
-        health = f"⚠ DKIM geçerli fakat anahtar boyutu küçük (~{key_bits} bit, önerilen: 2048+)"
+        health = f"⚠ DKIM geçerli fakat anahtar boyutu küçük ({key_bits} bit, önerilen: 2048+)"
     else:
-        health = f"❌ DKIM anahtar boyutu çok küçük (~{key_bits} bit) — güvenlik riski"
+        health = f"❌ DKIM anahtar boyutu çok küçük ({key_bits} bit) — güvenlik riski"
 
     service = parsed['service']
     svc_str = f" | Servis: {service}" if service and service != '*' else ''
@@ -161,6 +175,8 @@ def analyze_dkim(txt: str, selector: str) -> str:
 def analyze_mx(records: list[DNSRecord]) -> str:
     if not records:
         return 'MX kaydı yok — bu alan adına e-posta gönderilemez'
+    if all(r.value == '.' for r in records):
+        return 'Null MX (RFC 7505) — alan adı e-posta KABUL ETMEDİĞİNİ açıkça bildiriyor'
     providers = []
     for r in records:
         v = r.value.lower()
@@ -198,7 +214,7 @@ def _query_sync(queried_domain: str, rtype: str) -> tuple[list[DNSRecord], int]:
     for rdata in answers:
         if rtype == 'MX':
             records.append(DNSRecord(
-                value=str(rdata.exchange).rstrip('.'),
+                value=str(rdata.exchange).rstrip('.') or '.',     # Null MX: "0 ."
                 ttl=ttl,
                 priority=rdata.preference,
             ))
@@ -216,10 +232,7 @@ def _query_sync(queried_domain: str, rtype: str) -> tuple[list[DNSRecord], int]:
                 ),
             ))
         elif rtype == 'TXT':
-            records.append(DNSRecord(
-                value=' '.join(p.decode('utf-8', errors='replace') for p in rdata.strings),
-                ttl=ttl,
-            ))
+            records.append(DNSRecord(value=dns_core.txt_birlestir(rdata), ttl=ttl))
         elif rtype in ('PTR', 'CNAME', 'NS'):
             records.append(DNSRecord(value=str(rdata.target).rstrip('.'), ttl=ttl))
         else:
@@ -300,6 +313,194 @@ async def _dkim_auto_discover(domain: str) -> tuple[list[DNSRecord], str, int] |
         return None
     finally:
         _kesif_bekleyen -= 1
+
+
+# ── DNSSEC analizi ────────────────────────────────────────────────────────────
+#
+# Eskiden DS, DNSKEY ve RRSIG'den HERHANGİ biri varsa "DNSSEC etkin" deniyordu.
+# En tehlikeli durum tam tersini gösteriyordu: üst bölgede DS duruyor ama
+# DNSKEY yok ya da uyuşmuyor (DNS sağlayıcısı değişti, DS silinmedi). O zaman
+# 1.1.1.1, 8.8.8.8, 9.9.9.9 gibi DOĞRULAYAN resolver'lar alan adını HİÇ
+# çözmez (SERVFAIL) — site bu kullanıcıların çoğu için kapalıdır. Üstelik
+# sorgular doğrulayan resolver'a CD bayrağı olmadan gidiyordu: kırık alan
+# adında DNSKEY sorgusu SERVFAIL olup "DNSKEY yok" diye okunuyordu.
+#
+# Şimdi: ham veri CD (doğrulama kapalı) + DO ile alınır, DS↔DNSKEY eşleşmesi
+# ve imza süreleri yerelde hesaplanır, sonuç doğrulayan bir resolver'ın
+# gerçek davranışıyla (AD bayrağı ya da SERVFAIL) teyit edilir.
+
+_DNSSEC_DURUM = {
+    'dogrulaniyor': 'found',
+    'kapali': 'not_found',
+    'zincir_yok': 'not_found',
+    'kirik': 'error',
+    'dogrulanamadi': 'error',
+}
+_ALGORITMA = {5: 'RSASHA1', 7: 'RSASHA1-NSEC3', 8: 'RSASHA256', 10: 'RSASHA512',
+              13: 'ECDSAP256SHA256', 14: 'ECDSAP384SHA384', 15: 'ED25519', 16: 'ED448'}
+
+
+# Analiz 6-8 SENKRON sorgu yapar ve _DNS_EXECUTOR'da (8 thread) koşar. Ad
+# sunucusu yanıt vermeyen bir alan adıyla tek istek bir thread'i ~30 sn tutar;
+# sınırsız bırakılırsa dakikada 30 istek havuzu doldurur ve DNS Toolbox ile
+# Mail Sağlığı'nın DKIM keşfi zaman aşımına düşüp "kayıt yok" derdi (3b'nin
+# düzelttiği hata sınıfı). DKIM keşfiyle aynı düzen: süreç geneli kelepçe,
+# bekleme dış `wait_for` penceresinin DIŞINDA, kuyruk tavanı aşılınca hızlı 503.
+_DNSSEC_KELEPCE = asyncio.Semaphore(2)
+_DNSSEC_KUYRUK_SINIRI = 4
+_dnssec_bekleyen = 0
+_DNSSEC_SORGU_OMRU = 3.0
+_DNSSEC_SURESI = 20.0
+
+
+async def _dnssec_calistir(domain: str) -> dict:
+    """Kelepçe thread GERÇEKTEN bitene kadar tutulur — zaman aşımında değil.
+
+    `wait_for` dolduğunda yalnızca bekleyen bırakılır; thread sorgularını
+    bitirene dek (en kötü ~9 × 3 sn) havuz yuvasını tutmaya devam eder.
+    Kelepçe orada bırakılsaydı tavan yalnızca kâğıt üstünde kalırdı.
+    """
+    await _DNSSEC_KELEPCE.acquire()
+    fut = asyncio.get_running_loop().run_in_executor(_DNS_EXECUTOR, dnssec_analizi, domain)
+
+    def bitti(f):
+        _DNSSEC_KELEPCE.release()
+        if not f.cancelled():
+            f.exception()                # "never retrieved" uyarısı olmasın
+
+    fut.add_done_callback(bitti)
+    return await asyncio.wait_for(asyncio.shield(fut), _DNSSEC_SURESI)
+
+
+def _dnssec_resolver(cd: bool) -> dns.resolver.Resolver:
+    r = dns_core.make_resolver(PUBLIC_DNS, _DNSSEC_SORGU_OMRU)
+    r.use_edns(0, dns.flags.DO, 1232)
+    r.flags = dns.flags.RD | (dns.flags.CD if cd else 0)
+    return r
+
+
+def _rrset_veya_bos(r, ad, tip):
+    """(rrset | None, yanıt mesajı | None, hata kodu | None). Ağ hatasını yutmaz."""
+    try:
+        a = r.resolve(ad, tip, raise_on_no_answer=False)
+        return a.rrset, a.response, None
+    except dns.resolver.NXDOMAIN:
+        return None, None, 'nxdomain'
+
+
+def dnssec_analizi(domain: str) -> dict:
+    """Senkron — _DNS_EXECUTOR içinde. Ağ hatası 'dogrulanamadi' döner."""
+    bas = time.monotonic()
+    ham = _dnssec_resolver(cd=True)
+    analiz: list[str] = []
+    kayitlar: list[DNSRecord] = []
+
+    def bitir(durum, mesaj, bolge):
+        return {'durum': durum, 'mesaj': mesaj, 'analiz': analiz, 'kayitlar': kayitlar,
+                'bolge': bolge, 'ms': round((time.monotonic() - bas) * 1000, 1)}
+
+    try:
+        # Önce adın kendisi: `zone_for_name` var olmayan adda yukarı tırmanır
+        # ve `com` bölgesini bulur — "DNSSEC etkin" derdi.
+        _, _, kod = _rrset_veya_bos(ham, domain, 'SOA')
+        if kod == 'nxdomain':
+            analiz.append('❌ Alan adı bulunamadı (NXDOMAIN)')
+            return bitir('kapali', 'Alan adı bulunamadı', domain)
+        bolge = dns.resolver.zone_for_name(domain, resolver=ham)
+        bolge_adi = bolge.to_text().rstrip('.')
+        if bolge_adi != domain:
+            analiz.append(f'ℹ DNSSEC bölge düzeyindedir — {domain} için {bolge_adi} bölgesi incelendi')
+        ds, _, kod = _rrset_veya_bos(ham, bolge, 'DS')
+        if kod == 'nxdomain':
+            analiz.append('❌ Alan adı bulunamadı (NXDOMAIN)')
+            return bitir('kapali', 'Alan adı bulunamadı', bolge_adi)
+        anahtarlar, _, _ = _rrset_veya_bos(ham, bolge, 'DNSKEY')
+        soa, soa_yanit, _ = _rrset_veya_bos(ham, bolge, 'SOA')
+    except dns.exception.DNSException as e:
+        analiz.append(f'⏱ DNSSEC verisi alınamadı ({type(e).__name__})')
+        return bitir('dogrulanamadi', 'DNSSEC durumu doğrulanamadı — ad sunucuları yanıt vermedi', domain)
+
+    for d in ds or []:
+        kayitlar.append(DNSRecord(value=d.to_text(), ttl=ds.ttl, extra='DS — üst bölgedeki güven bağı'))
+    for k in anahtarlar or []:
+        tur = 'KSK' if k.flags & 0x0001 else 'ZSK'
+        kayitlar.append(DNSRecord(
+            value=f'{tur} · etiket {dns.dnssec.key_id(k)} · {_ALGORITMA.get(k.algorithm, k.algorithm)}',
+            ttl=anahtarlar.ttl, extra='DNSKEY — bölge anahtarı'))
+
+    # İmzalar: SOA'nın RRSIG'i (her imzalı bölgede bulunur)
+    imzalar = []
+    if soa_yanit is not None:
+        try:
+            imzalar = list(soa_yanit.find_rrset(soa_yanit.answer, bolge, dns.rdataclass.IN,
+                                                dns.rdatatype.RRSIG, dns.rdatatype.SOA))
+        except KeyError:
+            imzalar = []
+    simdi = time.time()
+    suresi_dolmus = [i for i in imzalar if i.expiration < simdi]
+
+    # DS ↔ DNSKEY eşleşmesi — üst bölgedeki bağ gerçekten bu anahtarı mı gösteriyor
+    eslesen = 0
+    for d in ds or []:
+        for k in anahtarlar or []:
+            try:
+                if dns.dnssec.make_ds(bolge, k, d.digest_type) == d:
+                    eslesen += 1
+                    break
+            except Exception:           # desteklenmeyen özet türü
+                continue
+
+    # Doğrulayan resolver gerçekte ne diyor (CD yok)
+    dogrulama = None                # 'ad' | 'servfail' | 'insecure' | None
+    try:
+        a = _dnssec_resolver(cd=False).resolve(bolge, 'SOA')
+        dogrulama = 'ad' if a.response.flags & dns.flags.AD else 'insecure'
+    except dns.resolver.NoNameservers as e:
+        kod, _ = dns_core.classify_dns_error(e)
+        dogrulama = 'servfail' if kod == 'servfail' else None
+    except dns.exception.DNSException:
+        dogrulama = None
+
+    if ds:
+        analiz.append(f'{"✅" if eslesen else "❌"} DS kaydı: {len(ds)} adet, '
+                      f'{eslesen} tanesi bölgenin anahtarıyla eşleşiyor')
+    else:
+        analiz.append('— Üst bölgede DS kaydı yok')
+    analiz.append(f'{"✅" if anahtarlar else "—"} DNSKEY: {len(anahtarlar or [])} anahtar')
+    if imzalar:
+        analiz.append(f'{"❌" if suresi_dolmus else "✅"} RRSIG: {len(imzalar)} imza'
+                      + (f', {len(suresi_dolmus)} tanesinin süresi DOLMUŞ' if suresi_dolmus else ''))
+    elif anahtarlar:
+        analiz.append('❌ Bölge kayıtları imzalı değil (RRSIG yok)')
+
+    if not ds:
+        if anahtarlar:
+            analiz.append('⚠ Bölge imzalı ama üst bölgede DS yok: DNSSEC ETKİN DEĞİL. '
+                          'Etkinleştirmek için DNS sağlayıcısının verdiği DS kaydı kayıt firmasına eklenmeli.')
+            return bitir('zincir_yok', 'Bölge imzalı ama DNSSEC zinciri kurulmamış (DS yok)', bolge_adi)
+        analiz.append('ℹ DNSSEC kapalı — alan adı imzalanmamış. Yaygın bir durumdur, erişimi etkilemez.')
+        return bitir('kapali', 'DNSSEC kapalı', bolge_adi)
+
+    kirik_nedeni = None
+    if not anahtarlar:
+        kirik_nedeni = 'üst bölgede DS var ama bölge DNSKEY yayınlamıyor'
+    elif not eslesen:
+        kirik_nedeni = "DS kaydı bölgenin hiçbir anahtarıyla eşleşmiyor (DNS sağlayıcısı değişmiş, eski DS kalmış olabilir)"
+    elif not imzalar:
+        kirik_nedeni = 'bölge kayıtları imzasız'
+    elif suresi_dolmus:
+        kirik_nedeni = 'imzaların süresi dolmuş'
+    if dogrulama == 'servfail' or kirik_nedeni:
+        analiz.insert(0, '❌ DNSSEC KIRIK — doğrulayan resolver\'lar (1.1.1.1, 8.8.8.8, 9.9.9.9…) '
+                         'alan adını ÇÖZEMİYOR; site bu kullanıcılar için kapalı'
+                      + (f': {kirik_nedeni}.' if kirik_nedeni else '.')
+                      + ' Çözüm: DS kaydını kayıt firmasından kaldırın ya da yeni DNS sağlayıcısının DS kaydıyla değiştirin.')
+        return bitir('kirik', 'DNSSEC KIRIK — doğrulayan resolver\'lar alan adını çözemiyor', bolge_adi)
+    if dogrulama == 'ad':
+        analiz.insert(0, '✅ DNSSEC etkin ve doğrulanıyor — zincir sağlam')
+        return bitir('dogrulaniyor', 'DNSSEC etkin ve doğrulanıyor', bolge_adi)
+    analiz.insert(0, 'ℹ Yapılandırma doğru görünüyor ama doğrulayan resolver\'ın sonucu alınamadı')
+    return bitir('dogrulanamadi', 'DNSSEC doğrulama sonucu alınamadı', bolge_adi)
 
 
 # DKIM otomatik keşfi tek istekte 20 selector sorgular; uç auth'suz olduğu
@@ -384,62 +585,23 @@ async def dns_query(request: Request, payload: DNSQueryRequest):
 
     # ── DNSSEC ────────────────────────────────────────────────────────────────
     if rtype == 'DNSSEC':
-        queried_domain = domain
-        records = []
-        analysis_parts = []
-        total_ms = 0
-
-        # DS kaydı — üst zone'da imza referansı
+        global _dnssec_bekleyen
+        if _dnssec_bekleyen >= _DNSSEC_KUYRUK_SINIRI:
+            raise HTTPException(503, "DNSSEC analizi şu anda yoğun. Birkaç saniye sonra tekrar deneyin.")
+        _dnssec_bekleyen += 1
         try:
-            ds_recs, ms = await asyncio.wait_for(
-                _run_query(domain, 'DS'), timeout=6.0)
-            total_ms += ms
-            for r in ds_recs:
-                records.append(DNSRecord(value=r.value, ttl=r.ttl, extra='DS — Delegation Signer'))
-            analysis_parts.append(f'✅ DS kaydı mevcut ({len(ds_recs)} adet) — üst zone imzası var')
+            sonuc = await _dnssec_calistir(domain)
         except asyncio.TimeoutError:
-            analysis_parts.append('⏱ DS sorgusu zaman aşımı')
-        except Exception:
-            analysis_parts.append('❌ DS kaydı yok — DNSSEC üst zonede etkin değil ya da delegasyon yok')
-
-        # DNSKEY — zone imzalama anahtarları
-        try:
-            key_recs, ms = await asyncio.wait_for(
-                _run_query(domain, 'DNSKEY'), timeout=6.0)
-            total_ms += ms
-            for r in key_recs:
-                records.append(DNSRecord(value=r.value[:80] + '…' if len(r.value) > 80 else r.value,
-                                         ttl=r.ttl, extra='DNSKEY — Zone İmzalama Anahtarı'))
-            analysis_parts.append(f'✅ DNSKEY mevcut ({len(key_recs)} anahtar) — zone imzalanmış')
-        except asyncio.TimeoutError:
-            analysis_parts.append('⏱ DNSKEY sorgusu zaman aşımı')
-        except Exception:
-            analysis_parts.append('❌ DNSKEY yok — zone imzalanmamış')
-
-        # RRSIG — imza kaydı (A üzerinden kontrol)
-        try:
-            rrsig_recs, ms = await asyncio.wait_for(
-                _run_query(domain, 'RRSIG'), timeout=6.0)
-            total_ms += ms
-            for r in rrsig_recs:
-                records.append(DNSRecord(value=r.value[:80] + '…' if len(r.value) > 80 else r.value,
-                                         ttl=r.ttl, extra='RRSIG — Kayıt İmzası'))
-            analysis_parts.append(f'✅ RRSIG imzası mevcut ({len(rrsig_recs)} adet)')
-        except asyncio.TimeoutError:
-            analysis_parts.append('⏱ RRSIG sorgusu zaman aşımı')
-        except Exception:
-            analysis_parts.append('❌ RRSIG yok — kayıtlar imzalanmamış')
-
-        dnssec_active = any('✅' in p for p in analysis_parts)
-        status = 'found' if dnssec_active else 'not_found'
-        msg = 'DNSSEC etkin — zone imzalanmış' if dnssec_active else 'DNSSEC etkin değil veya eksik yapılandırılmış'
-
+            sonuc = {'durum': 'dogrulanamadi', 'kayitlar': [], 'bolge': domain, 'ms': None,
+                     'mesaj': 'DNSSEC durumu doğrulanamadı — sorgular zaman aşımına uğradı',
+                     'analiz': ['⏱ Sorgular 20 sn içinde tamamlanmadı']}
+        finally:
+            _dnssec_bekleyen -= 1
         return DNSQueryResponse(
-            domain=domain, queried_domain=domain, record_type='DNSSEC',
-            records=records, status=status, message=msg,
-            nameservers=PUBLIC_DNS,
-            query_ms=round(total_ms, 1),
-            analysis=' | '.join(analysis_parts),
+            domain=domain, queried_domain=sonuc['bolge'], record_type='DNSSEC',
+            records=sonuc['kayitlar'], status=_DNSSEC_DURUM[sonuc['durum']],
+            message=sonuc['mesaj'], nameservers=PUBLIC_DNS, query_ms=sonuc['ms'],
+            analysis=' | '.join(sonuc['analiz']),
         )
 
     # ── Diğer tipler ──────────────────────────────────────────────────────────

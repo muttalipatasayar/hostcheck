@@ -11,6 +11,7 @@ araçları bloklar; async resolver hiç thread tüketmez.
 """
 import dns.asyncresolver
 import dns.exception
+import dns.rcode
 import dns.resolver
 
 # Sıra bilinçlidir. Bu kurulumun ağında 8.8.8.8'e giden UDP/53 sorguların
@@ -64,22 +65,51 @@ def make_async_resolver(nameservers=None, timeout=None) -> dns.asyncresolver.Res
 def classify_dns_error(exc: Exception) -> tuple[str, str]:
     """Tek tip istisna haritası: (durum_kodu, Türkçe mesaj).
 
-    Durum kodları: nxdomain | no_answer | no_nameservers | timeout | error
+    Durum kodları: nxdomain | no_answer | servfail | refused | no_nameservers
+    | timeout | error
+
+    `servfail` ile `refused` ayrıdır ve anlamları zıttır: SERVFAIL veren
+    resolver alan adını ÇÖZEMEDİ (DNSSEC hatası, yanıt vermeyen ad sunucusu —
+    o resolver'ın kullanıcıları siteyi açamaz); REFUSED veren resolver BİZE
+    hizmet vermiyor (yalnızca kendi abonelerine yanıt veren ISP resolver'ı) —
+    alan adı hakkında hiçbir şey söylemez.
     """
     if isinstance(exc, dns.resolver.NXDOMAIN):
         return 'nxdomain', 'Alan adı bulunamadı (NXDOMAIN)'
     if isinstance(exc, dns.resolver.NoAnswer):
         return 'no_answer', 'Bu kayıt tipi için yanıt yok'
     if isinstance(exc, dns.resolver.NoNameservers):
+        kodlar = set()
+        for hata in (getattr(exc, 'kwargs', {}) or {}).get('errors') or []:
+            yanit = hata[4] if len(hata) > 4 else None
+            if yanit is not None:
+                kodlar.add(yanit.rcode())
+        if dns.rcode.SERVFAIL in kodlar:
+            return 'servfail', 'Resolver alan adını çözemedi (SERVFAIL)'
+        if kodlar and kodlar <= {dns.rcode.REFUSED}:
+            return 'refused', 'Resolver bu ağdan gelen sorgulara yanıt vermiyor (REFUSED)'
         return 'no_nameservers', 'Ad sunucuları yanıt vermedi'
     if isinstance(exc, dns.exception.Timeout):
         return 'timeout', 'DNS sorgusu zaman aşımına uğradı'
     return 'error', f'DNS hatası: {exc}'
 
 
+def txt_birlestir(rdata) -> str:
+    """TXT kaydının karakter dizgilerini BOŞLUKSUZ birleştirir.
+
+    Tek dizgi en fazla 255 bayttır; uzun SPF/DKIM kayıtları parçalara bölünür
+    ve RFC 7208 §3.3 / RFC 6376 §3.6.2.2 parçaların ARALARINA BOŞLUK
+    KONMADAN birleştirilmesini ister. Eskiden boşlukla birleştiriliyordu:
+    `"...include:_spf.mailgun.o" "rg ~all"` → `mailgun.o rg` gibi alıcı
+    sunucunun ASLA görmediği bir kayıt gösteriliyordu (ya da tersine, gerçekte
+    bozuk olan kayıt sağlam görünüyordu).
+    """
+    return ''.join(p.decode('utf-8', errors='replace') for p in rdata.strings)
+
+
 def _format_rdata(rdata, rtype: str) -> str:
     if rtype == 'TXT':
-        return ' '.join(p.decode('utf-8', errors='replace') for p in rdata.strings)
+        return txt_birlestir(rdata)
     if rtype == 'MX':
         return f'{rdata.preference} {str(rdata.exchange).rstrip(".")}'
     return str(rdata).rstrip('.')

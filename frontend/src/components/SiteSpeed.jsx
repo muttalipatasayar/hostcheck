@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { apiHataMesaji } from '../lib/apiHata'
 import { saydam } from '../lib/renk'
 
@@ -692,6 +693,7 @@ export default function SiteSpeed() {
   const [googleEtkin, setGoogleEtkin] = useState(false)
   const { target, commitTarget, peekPendingIntent, clearPendingIntent } = useTarget()
   const yoklamaRef = useRef(null)
+  const yeniIstek = useSonIstek()
 
   useEffect(() => {
     axios.get('/api/site-speed/durum')
@@ -703,6 +705,7 @@ export default function SiteSpeed() {
 
   // stratejiler: ['mobile'] | ['desktop'] | ikisi (verilmezse backend ikisini de ölçer)
   const run = async (d, stratejiler) => {
+    const guncel = yeniIstek()
     setLoading(true)
     setResult(null)
     setIlerleme({ ilerleme: 0, adim: 'Ölçüm sıraya alınıyor…' })
@@ -715,15 +718,20 @@ export default function SiteSpeed() {
       const res = await axios.post('/api/site-speed/run', govde)
       isId = res.data.is_id
     } catch (err) {
+      if (!guncel()) return
       setLoading(false)
       toast.error(apiHataMesaji(err, 'Ölçüm başlatılamadı'))
       return
     }
 
+    // Bu arada yeni bir ölçüm başladıysa onun yoklamasını EZME
+    if (!guncel()) return
     if (yoklamaRef.current) clearInterval(yoklamaRef.current)
-    yoklamaRef.current = setInterval(async () => {
+    const yoklama = setInterval(async () => {
       try {
         const { data } = await axios.get(`/api/site-speed/job/${isId}`)
+        // Uçuştaki eski yoklama, yeni ölçümün ekranına yazmasın
+        if (!guncel()) { clearInterval(yoklama); return }
         setIlerleme({ ilerleme: data.ilerleme, adim: data.adim })
 
         if (data.durum === 'bitti') {
@@ -742,12 +750,14 @@ export default function SiteSpeed() {
           toast.error(data.hata || 'Ölçüm başarısız')
         }
       } catch (err) {
-        clearInterval(yoklamaRef.current)
+        clearInterval(yoklama)
+        if (!guncel()) return
         yoklamaRef.current = null
         setLoading(false)
         toast.error(apiHataMesaji(err, 'Ölçüm durumu okunamadı'))
       }
     }, 1200)
+    yoklamaRef.current = yoklama
   }
 
   // autoRun:false — ölçüm pahalı (tarayıcı başlatır, 5/dk sınırlı);

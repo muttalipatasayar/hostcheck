@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { RECORD_TYPES, TYPE_MAP } from '../lib/dnsRecordTypes'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
@@ -175,6 +176,7 @@ export default function DNSToolbox() {
   const [selector, setSelector] = useState('')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
 
   useEffect(() => { clearPendingIntent('dns-toolbox') }, [clearPendingIntent])
 
@@ -186,6 +188,7 @@ export default function DNSToolbox() {
     )
     if (!derived.queryDomain) return
 
+    const guncel = yeniIstek()
     setLoading(true)
     setResult(null)
     try {
@@ -194,11 +197,12 @@ export default function DNSToolbox() {
         record_type: derived.recordType,
         selector: derived.recordType === 'DKIM' ? (derived.selector || null) : null,
       })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       toast.error(apiHataMesaji(err, 'Sorgu başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

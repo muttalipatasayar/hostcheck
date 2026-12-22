@@ -5,6 +5,7 @@ import {
   Server, Download, Database, Wrench, Smartphone, Monitor, Globe,
 } from 'lucide-react'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import CopyButton from './CopyButton'
 import { apiHataMesaji } from '../lib/apiHata'
@@ -213,6 +214,7 @@ function FindingRow({ f }) {
 export default function SSLChainCheck({ isActive }) {
   const [port, setPort] = useState('443')
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [teknikAcik, setTeknikAcik] = useState(false)
@@ -220,16 +222,18 @@ export default function SSLChainCheck({ isActive }) {
 
   const run = async (d) => {
     if (!d) return
+    const guncel = yeniIstek()
     setLoading(true); setError(''); setResult(null)
     try {
       const res = await axios.get('/api/ssl/chain-check', {
         params: { domain: d, port: parseInt(port, 10) || 443 },
       })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       setError(apiHataMesaji(err, 'Zincir doğrulama başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

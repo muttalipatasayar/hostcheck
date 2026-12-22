@@ -52,6 +52,15 @@ def yanit(domain, **kw):
 
 
 HATALAR = []
+def dns_yaniti(govde):
+    tip, d = govde["record_type"], govde["domain"]
+    kayit = ({"value": "mx.ornek.com", "ttl": 300, "priority": 10} if tip == "MX"
+             else {"value": "192.0.2.1", "ttl": 300})
+    return {"domain": d, "queried_domain": d, "record_type": tip, "records": [kayit],
+            "status": "found", "message": "1 kayıt bulundu", "nameservers": ["1.1.1.1"],
+            "query_ms": 1.0, "analysis": None}
+
+
 def kontrol(kosul, mesaj):
     if not kosul:
         HATALAR.append(mesaj)
@@ -67,6 +76,8 @@ class Sahte:
         self.bekleyen = {}
         self.gb_yanit = {}            # domain → (kod, gövde)
         self.dis_istekler = []
+        self.dns_tut = set()          # DNS Toolbox: bu kayıt tiplerinin yanıtı bekletilir
+        self.dns_bekleyen = {}
 
     def birak(self, domain):
         # Senkron Playwright'ta işleyici içinde uyumak tüm sayfayı kilitler;
@@ -74,6 +85,10 @@ class Sahte:
         route = self.bekleyen.pop(domain)
         kod, g = self.gb_yanit.get(domain, (200, yanit(domain)))
         route.fulfill(status=kod, json=g)
+
+    def dns_birak(self, tip):
+        route, govde = self.dns_bekleyen.pop(tip)
+        route.fulfill(json=dns_yaniti(govde))
 
     def bagla(self, page):
         page.route("**/*", self._yonlendir)
@@ -102,6 +117,11 @@ class Sahte:
                 return
             kod, g = self.gb_yanit.get(d, (200, yanit(d)))
             return route.fulfill(status=kod, json=g)
+        if u.path == "/api/dns-toolbox/query":
+            if govde.get("record_type") in self.dns_tut:
+                self.dns_bekleyen[govde["record_type"]] = (route, govde)
+                return
+            return route.fulfill(json=dns_yaniti(govde))
         if u.path == "/api/site-speed/durum":
             return route.fulfill(json={"google_etkin": False})
         if u.path == "/api/site-speed/run":
@@ -529,6 +549,34 @@ def senaryo_eski_araclar(pw):
     return rapor
 
 
+def senaryo_eski_yanit_yarisi(pw):
+    """A sorgusu sürerken MX'e geçilir; A'nın GEÇ gelen yanıtı MX'in üstüne yazılmamalı.
+
+    Eskiden (3b'den önce) ekranda "MX" düğmesi seçiliyken A kayıtları
+    görünüyordu: teknisyen yanlış kaydın teşhisiyle müşteriye dönüyordu.
+    """
+    print("\n[yarış] DNS Toolbox: geç gelen eski yanıt")
+    tarayici = pw.chromium.launch()
+    page = tarayici.new_page(viewport={"width": 1440, "height": 900})
+    sahte = Sahte(); sahte.bagla(page)
+    page.goto(TABAN)
+    page.locator(".hc-shell-rail--genis").get_by_role("button", name="DNS Toolbox", exact=True).click()
+    sahte.dns_tut.add("A")
+    kontrolu_calistir(page, "ornek.com")                # A sorgusu — tutuluyor
+    for _ in range(50):
+        if "A" in sahte.dns_bekleyen:
+            break
+        page.wait_for_timeout(50)
+    kontrol("A" in sahte.dns_bekleyen, "yarış: A sorgusu gönderilmedi")
+    page.get_by_role("button", name="MX", exact=True).click()   # MX hemen yanıtlanır
+    expect(page.get_by_text("mx.ornek.com")).to_be_visible()
+    sahte.dns_birak("A")                                # eski yanıt ŞİMDİ geliyor
+    page.wait_for_timeout(400)
+    kontrol(page.get_by_text("mx.ornek.com").count() == 1, "yarış: MX sonucu ezildi")
+    kontrol(page.get_by_text("192.0.2.1").count() == 0, "yarış: geç gelen A yanıtı MX'in üstüne yazıldı")
+    tarayici.close()
+
+
 if __name__ == "__main__":
     yalniz = set(a for a in sys.argv[3:]) if len(sys.argv) > 3 else None
     with sync_playwright() as pw:
@@ -537,6 +585,8 @@ if __name__ == "__main__":
                 senaryo_duzen(pw, ad, boyut)
         if not yalniz or "etkilesim" in yalniz:
             senaryo_etkilesim(pw)
+        if not yalniz or "yaris" in yalniz:
+            senaryo_eski_yanit_yarisi(pw)
         if not yalniz or "menu" in yalniz:
             senaryo_mobil_menu(pw)
         if not yalniz or "eski" in yalniz:

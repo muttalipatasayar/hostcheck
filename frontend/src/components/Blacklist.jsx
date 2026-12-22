@@ -4,6 +4,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Info, Server,
 } from 'lucide-react'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import toast from 'react-hot-toast'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
@@ -17,19 +18,22 @@ const STATUS_CONFIG = {
 
 export default function Blacklist() {
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult] = useState(null)
   const { target, commitTarget } = useTarget()
 
   const check = async (value) => {
+    const guncel = yeniIstek()
     setLoading(true)
     setResult(null)
     try {
       const res = await axios.post('/api/blacklist/check', { target: value })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       toast.error(apiHataMesaji(err, 'Kara liste kontrolü başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

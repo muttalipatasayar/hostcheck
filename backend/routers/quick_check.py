@@ -12,7 +12,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from error_analysis import analyze_error, get_error_by_key
+from error_analysis import analyze_error, get_error_by_key, sunucu_platformu
 from net_validation import (
     CozumlenemediHatasi, assert_public_target, resolve_public_ips_async,
 )
@@ -91,6 +91,9 @@ class CheckItem(BaseModel):
     # error = süresi dolmuş YA DA askıda YA DA kayıtsız); müşteriye giden metin
     # durumu değil nedeni anlatmalı. Bkz. frontend MusteriRaporu.
     neden: Optional[str] = None
+    # HTTP satırı: yanıt başlıklarından çıkarılan sunucu platformu
+    # ("Windows/IIS" | "Linux" | None = gizli). Hata analizi buna göre seçilir.
+    sunucu: Optional[str] = None
 
 
 class ErrorAnalysis(BaseModel):
@@ -851,6 +854,7 @@ async def _http_sertifikasiz(domain: str, start: float) -> tuple[CheckItem, int 
             detail=("Site yanıt veriyor ama sertifikası doğrulanamıyor: ziyaretçi "
                     "tarayıcıda güvenlik uyarısı görür. Ayrıntı için SSL satırına bakın."),
             latency_ms=round(latency, 1),
+            sunucu=sunucu_platformu(r.headers),
         ), r.status_code
     except Exception:
         latency = (time.monotonic() - start) * 1000
@@ -894,7 +898,20 @@ async def _do_http(domain: str) -> tuple[CheckItem, int | None]:
             r = await _safe_get(client, url)
             status_code = r.status_code
             latency = (time.monotonic() - start) * 1000
+            platform = sunucu_platformu(r.headers)
 
+            if status_code == 403 and r.headers.get("cf-mitigated"):
+                # İstek siteye hiç ulaşmadı: Cloudflare'in bot/WAF denetimi
+                # panelin sunucusunu durdurdu. Ziyaretçiler siteyi görebilir.
+                item = CheckItem(
+                    label="HTTP Erişim",
+                    status="warning",
+                    value="403 — Cloudflare denetimi",
+                    detail=("İstek Cloudflare'in bot/güvenlik denetiminde durdu, siteye ulaşmadı. "
+                            "Site ziyaretçilere açık olabilir — tarayıcıdan kontrol edin."),
+                    latency_ms=round(latency, 1),
+                )
+                return item, None
             if status_code < 400:
                 item = CheckItem(
                     label="HTTP Erişim",
@@ -935,6 +952,7 @@ async def _do_http(domain: str) -> tuple[CheckItem, int | None]:
                     detail=f"HTTP {status_code} yanıtı alındı",
                     latency_ms=round(latency, 1)
                 )
+            item.sunucu = platform
             return item, status_code
 
     except httpx.ConnectError as e:
@@ -951,7 +969,8 @@ async def _do_http(domain: str) -> tuple[CheckItem, int | None]:
                     status="warning",
                     value=f"HTTP {status_code}",
                     detail="HTTPS bağlantısı yok, HTTP üzerinden erişildi",
-                    latency_ms=round(latency, 1)
+                    latency_ms=round(latency, 1),
+                    sunucu=sunucu_platformu(r.headers),
                 ), status_code
         except Exception:
             pass
@@ -1087,7 +1106,7 @@ async def quick_check(request: Request, payload: QuickCheckRequest):
     # Hata analizi
     error_analysis = None
     if http_code and http_code >= 400:
-        raw = analyze_error(http_code)
+        raw = analyze_error(http_code, http_r.sunucu)
         if raw:
             error_analysis = ErrorAnalysis(**raw)
 

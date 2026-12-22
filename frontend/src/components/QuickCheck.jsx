@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { apiHataMesaji } from '../lib/apiHata'
 
 const STATUS_CONFIG = {
@@ -348,20 +349,23 @@ function SitePreview({ domain }) {
 
 export default function QuickCheck() {
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult] = useState(null)
   const { target, commitTarget } = useTarget()
 
   const run = async (d) => {
+    const guncel = yeniIstek()
     setLoading(true)
     setResult(null)
     try {
       const res = await axios.post('/api/quick-check/', { domain: d })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       toast.error(apiHataMesaji(err, 'Kontrol çalıştırılamadı'))
       console.error(err)
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

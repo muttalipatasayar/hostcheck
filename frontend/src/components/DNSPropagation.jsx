@@ -4,15 +4,29 @@ import {
   CheckCircle2, XCircle, AlertTriangle, Info,
 } from 'lucide-react'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import toast from 'react-hot-toast'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
+
+// Satır rozetinin kelimesi DURUMDAN değil NEDENDEN gelir: aynı 'info' kayıt
+// yokluğunu, ulaşılamayan resolver'ı ve coğrafi yanıtı kapsar; eskiden üçü de
+// "Kayıt Yok" yazıyordu (ulaşılamayan resolver için yanlış).
+const NEDEN_ETIKETI = {
+  guncel: 'Güncel',
+  eski: 'Farklı',
+  negatif_onbellek: 'Eski: kayıt yok',
+  servfail: 'Çözemiyor',
+  cografi: 'Konuma özel',
+  kayit_yok: 'Kayıt Yok',
+  ulasilamadi: 'Ulaşılamadı',
+}
 
 const STATUS_CONFIG = {
   healthy: { icon: CheckCircle2,  color: 'var(--primary)', dot: 'status-dot-healthy', label: 'Tutarlı' },
   warning: { icon: AlertTriangle, color: 'var(--warning)', dot: 'status-dot-warning', label: 'Farklı' },
   error:   { icon: XCircle,       color: 'var(--error-strong)', dot: 'status-dot-error',   label: 'Ulaşılamadı' },
-  info:    { icon: Info,          color: 'var(--primary)', dot: 'status-dot-pending', label: 'Kayıt Yok' },
+  info:    { icon: Info,          color: 'var(--primary)', dot: 'status-dot-pending', label: 'Bilgi' },
 }
 
 const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT']
@@ -20,10 +34,12 @@ const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT']
 export default function DNSPropagation() {
   const [recordType, setRecordType] = useState('A')
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult] = useState(null)
   const { target, commitTarget } = useTarget()
 
   const check = async (domain, typeOverride) => {
+    const guncel = yeniIstek()
     setLoading(true)
     setResult(null)
     try {
@@ -31,11 +47,12 @@ export default function DNSPropagation() {
         domain,
         record_type: typeOverride ?? recordType,
       })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       toast.error(apiHataMesaji(err, 'Yayılma kontrolü başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 
@@ -134,26 +151,34 @@ export default function DNSPropagation() {
                     {result.record_type} · <span className="font-mono" style={{ color: 'var(--primary)' }}>{result.domain}</span>
                   </p>
                 </div>
-                <span className="text-title-md font-semibold font-mono" style={{ color: overallCfg?.color }}>
-                  %{result.propagated_pct}
-                </span>
+                {/* Coğrafi/CDN DNS'te yüzde anlamsız — backend null döner */}
+                {result.propagated_pct != null && (
+                  <span className="text-title-md font-semibold font-mono" style={{ color: overallCfg?.color }}>
+                    %{result.propagated_pct}
+                  </span>
+                )}
               </div>
               {/* Yayılma çubuğu */}
-              <div className="h-2 rounded-full overflow-hidden mb-3" style={{ background: 'var(--surface-container)' }}>
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{
-                    width: `${result.propagated_pct}%`,
-                    background: result.overall === 'healthy'
-                      ? 'var(--primary)'
-                      : 'var(--warning)',
-                  }}
-                />
-              </div>
+              {result.propagated_pct != null && (
+                <div className="h-2 rounded-full overflow-hidden mb-3" style={{ background: 'var(--surface-container)' }}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${result.propagated_pct}%`,
+                      background: result.overall === 'healthy'
+                        ? 'var(--primary)'
+                        : 'var(--warning)',
+                    }}
+                  />
+                </div>
+              )}
               <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{result.summary}</p>
               {result.consensus.length > 0 && (
                 <p className="text-label-sm font-mono mt-2 break-all" style={{ color: 'var(--on-surface-variant)' }}>
-                  Konsensüs: {result.consensus.join(' · ')}
+                  {result.referans === 'yetkili'
+                    ? `Ad sunucusunun yanıtı${result.yetkili_ns ? ` (${result.yetkili_ns})` : ''}: `
+                    : 'Çoğunluğun yanıtı: '}
+                  {result.consensus.join(' · ')}
                 </p>
               )}
             </div>
@@ -161,7 +186,8 @@ export default function DNSPropagation() {
             {/* Resolver tablosu */}
             <div className="rounded-card overflow-hidden" style={{ background: 'var(--surface-card)' }}>
               {result.results.map((r, i) => {
-                const cfg = STATUS_CONFIG[r.status] || STATUS_CONFIG.info
+                const durum = STATUS_CONFIG[r.status] || STATUS_CONFIG.info
+                const cfg = { ...durum, label: NEDEN_ETIKETI[r.neden] || durum.label }
                 return (
                   <div key={i} className="flex items-start gap-4 px-5 py-3"
                     style={{ borderBottom: '1px solid var(--border-card)' }}>
@@ -181,7 +207,10 @@ export default function DNSPropagation() {
                         <p className="text-body-sm" style={{ color: 'var(--on-surface-variant)' }}>{r.detail || '—'}</p>
                       )}
                       {r.records.length > 0 && r.detail && (
-                        <p className="text-label-sm mt-0.5" style={{ color: 'var(--warning)' }}>{r.detail}</p>
+                        <p className="text-label-sm mt-0.5"
+                          style={{ color: r.status === 'warning' ? 'var(--warning)' : 'var(--on-surface-variant)' }}>
+                          {r.detail}
+                        </p>
                       )}
                     </div>
                     <div className="flex-shrink-0 text-right">

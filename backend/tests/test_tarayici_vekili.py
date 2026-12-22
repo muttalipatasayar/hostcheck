@@ -266,7 +266,10 @@ def test_istemci_rst_upstreami_sizdirmaz():
     açık kalıyordu (bağımsız inceleme, yeniden üretildi)."""
     import asyncio
 
+    cozumde = threading.Event()
+
     async def yavas(host, port):
+        cozumde.set()
         await asyncio.sleep(0.3)
         return ["127.0.0.1"]
 
@@ -275,6 +278,11 @@ def test_istemci_rst_upstreami_sizdirmaz():
         with tarayici_vekili(cozumleyici=yavas) as v:
             s = socket.create_connection(("127.0.0.1", v.port), timeout=5)
             s.sendall(f"CONNECT yavas.test:{srv.port} HTTP/1.1\r\n\r\n".encode())
+            # RST, vekil isteği KABUL EDİP işlemeye başladıktan sonra gitmeli.
+            # Bağlantı sahibi kontrolü (6. madde) kabulün ilk işidir: RST ondan
+            # önce gelirse soket çekirdekte yok olur, kontrol reddeder ve
+            # upstream hiç açılmaz — sızıntı yok ama bu test o senaryoyu ölçmez.
+            assert cozumde.wait(3), "vekil isteği işlemeye başlamadı"
             import struct
             s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
             s.close()                                    # RST

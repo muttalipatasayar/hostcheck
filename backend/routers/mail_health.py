@@ -10,6 +10,8 @@ denemesi puan kırar ama 'error' sayılmaz.
 import asyncio
 from typing import Optional
 
+import dns.resolver
+import dns.reversename
 import httpx
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
@@ -90,11 +92,50 @@ async def _smtp_banner(host: str) -> Optional[str]:
         return None
 
 
-async def _find_spf(domain: str) -> tuple[Optional[str], int]:
-    """TXT kayıtları içinden v=spf1 olanları döner: (ilk_spf, spf_sayısı)."""
+# "Bakılamadı" ile "yok" AYRI şeylerdir. Eskiden her DNS hatası (zaman aşımı,
+# SERVFAIL) "MX kaydı yok" / "SPF kaydı yok" diye raporlanıyor, puan kırılıyor
+# ve müşteriye "e-posta altyapınızda ciddi eksik var" deniyordu.
+_KESIN = ("found", "no_answer", "nxdomain")
+
+
+async def _find_spf(domain: str) -> tuple[Optional[str], int, str]:
+    """(ilk_spf, spf_sayısı, dns_durumu). dns_durumu _KESIN dışındaysa bakılamadı."""
     res = await dns_core.resolve_async(domain, "TXT", timeout=5.0)
-    spfs = [r for r in res["records"] if r.lower().startswith("v=spf1")]
-    return (spfs[0] if spfs else None), len(spfs)
+    # Boşluk: RFC 7208 §4.5 — "v=spf1" ya tek başına ya da boşlukla devam eder
+    spfs = [r for r in res["records"]
+            if r.lower() == "v=spf1" or r.lower().startswith("v=spf1 ")]
+    return (spfs[0] if spfs else None), len(spfs), res["status"]
+
+
+_REDIRECT_DERINLIK = 5
+
+
+async def _spf_yonlendirme(hedef: str, derinlik: int = 0) -> tuple[Optional[str], list[str], Optional[str]]:
+    """`redirect=` zincirini izler: (politika, izlenen_hedefler, sorun).
+
+    sorun: None | 'permerror' (hedefte SPF yok / döngü) | 'dogrulanamadi' |
+    'makro' (%{d} gibi makrolar — gönderen IP'ye bağlı, panel çözemez).
+    """
+    if "%" in hedef:
+        return None, [hedef], "makro"
+    if derinlik >= _REDIRECT_DERINLIK:
+        return None, [hedef], "permerror"
+    spf, _n, durum = await _find_spf(hedef)
+    if durum not in _KESIN:
+        return None, [hedef], "dogrulanamadi"
+    if spf is None:
+        return None, [hedef], "permerror"
+    parsed = parse_spf(spf)
+    if parsed["policy"] is not None or not parsed["redirects"]:
+        return parsed["policy"], [hedef], None
+    politika, zincir, sorun = await _spf_yonlendirme(parsed["redirects"][0], derinlik + 1)
+    return politika, [hedef] + zincir, sorun
+
+
+def _bakilamadi(label: str, detay: str) -> "MailCheckItem":
+    """Ölçülemeyen bölüm puan KAYBETTİRMEZ (max_score=0) ve 'info' olur."""
+    return MailCheckItem(label=label, status="info", value="Kontrol edilemedi",
+                         detail=detay, score=0, max_score=0)
 
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
@@ -110,10 +151,40 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
     mx_records = []
     try:
         mx_records, _ms = await _run_query(domain, "MX")
+        mx_durum = "found"
+    except dns.resolver.NXDOMAIN:
+        mx_durum = "nxdomain"
+    except dns.resolver.NoAnswer:
+        mx_durum = "no_answer"
     except Exception:
-        pass
+        mx_durum = "dogrulanamadi"          # zaman aşımı / SERVFAIL — bakılamadı
+    # RFC 7505 Null MX: "0 ." — alan adı e-posta ALMADIĞINI açıkça bildirir
+    null_mx = bool(mx_records) and all(r.value in ("", ".") for r in mx_records)
+    if null_mx:
+        mx_records = []
 
-    if mx_records:
+    if null_mx:
+        checks.append(MailCheckItem(
+            label="MX Kayıtları", status="info", value="Null MX (0 .)",
+            detail=("Alan adı e-posta KABUL ETMEDİĞİNİ açıkça bildiriyor (RFC 7505). "
+                    "Bilinçli değilse MX kaydı yanlış girilmiş."),
+            score=0, max_score=0,
+        ))
+    elif mx_durum == "dogrulanamadi":
+        checks.append(_bakilamadi(
+            "MX Kayıtları",
+            "MX sorgusu yanıt alamadı (zaman aşımı ya da SERVFAIL). Bu 'MX yok' demek değildir — "
+            "birkaç dakika sonra tekrar deneyin ya da DNS Toolbox'tan bakın."))
+    elif mx_durum == "nxdomain":
+        checks.append(MailCheckItem(
+            label="MX Kayıtları", status="error", value="Alan adı bulunamadı (NXDOMAIN)",
+            detail="Alan adı DNS'te yok — e-posta da web sitesi de çalışmaz.",
+            score=0, max_score=WEIGHTS["MX"],
+        ))
+        entry = get_error_by_key("dns_ns")
+        if entry:
+            error_analysis = ErrorAnalysis(**entry)
+    elif mx_records:
         checks.append(MailCheckItem(
             label="MX Kayıtları", status="healthy",
             value=", ".join(f"{r.priority} {r.value}" for r in mx_records[:4]),
@@ -124,7 +195,8 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
         checks.append(MailCheckItem(
             label="MX Kayıtları", status="error",
             value="MX kaydı yok",
-            detail="Bu alan adına e-posta teslim edilemez — diğer tüm kontroller bunun üzerine kuruludur.",
+            detail=("Alan adının MX kaydı tanımlı değil. Bazı gönderen sunucular A kaydına düşer "
+                    "(RFC 5321 örtük MX) ama buna güvenilemez — e-posta teslimi büyük olasılıkla başarısız olur."),
             score=0, max_score=WEIGHTS["MX"],
         ))
         entry = get_error_by_key("mail_mx")
@@ -132,8 +204,11 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
             error_analysis = ErrorAnalysis(**entry)
 
     # ── SPF (20) ─────────────────────────────────────────────────────────────
-    spf_txt, spf_count = await _find_spf(domain)
-    if spf_txt is None:
+    spf_txt, spf_count, spf_durum = await _find_spf(domain)
+    if spf_durum not in _KESIN:
+        checks.append(_bakilamadi(
+            "SPF", "TXT sorgusu yanıt alamadı (zaman aşımı ya da SERVFAIL) — 'SPF yok' demek değildir."))
+    elif spf_txt is None:
         checks.append(MailCheckItem(
             label="SPF", status="error", value="SPF kaydı yok",
             detail="Alıcı sunucular gönderenin yetkisini doğrulayamaz — sahtecilik ve spam klasörü riski.",
@@ -142,6 +217,12 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
     else:
         parsed = parse_spf(spf_txt)
         policy = parsed["policy"]
+        yonlendirme, sorun = None, None
+        if policy is None and parsed["redirects"]:
+            # Politika başka kayda devredilmiş (RFC 7208 §6.1) — eskiden
+            # "politika bulunamadı, kayıt eksik" deniyordu.
+            policy, zincir, sorun = await _spf_yonlendirme(parsed["redirects"][0])
+            yonlendirme = " → ".join(zincir)
         score_map = {"-all": 20, "~all": 16, "?all": 10, "+all": 5}
         spf_score = score_map.get(policy, 8)
         status = "healthy" if spf_score >= 16 else "warning"
@@ -152,24 +233,39 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
             "+all": "Açık politika (+all) — herkes bu alan adıyla mail gönderebilir!",
         }
         detail = detail_map.get(policy, "Politika mekanizması (all) bulunamadı — kayıt eksik görünüyor.")
+        if yonlendirme and policy:
+            detail = f"Politika redirect={yonlendirme} kaydından geliyor. " + detail
+        if sorun == "permerror":
+            spf_score, status = 0, "error"
+            detail = (f"redirect={yonlendirme} hedefinde geçerli SPF kaydı yok — SPF PermError: "
+                      "alıcı sunucular SPF'i başarısız sayar.")
+        elif sorun in ("dogrulanamadi", "makro"):
+            checks.append(_bakilamadi(
+                "SPF", f"Politika redirect={yonlendirme} kaydına devredilmiş ve "
+                       + ("o kayıt sorgulanamadı." if sorun == "dogrulanamadi"
+                          else "makro içeriyor (gönderen IP'ye göre değişir) — panel çözemez.")))
+            spf_count = -1          # aşağıdaki ekleme atlansın
         if spf_count > 1:
             spf_score = spf_score // 2
             status = "warning"
             detail += f" DİKKAT: {spf_count} ayrı SPF kaydı var — RFC'ye aykırı, doğrulama başarısız sayılabilir."
-        checks.append(MailCheckItem(
-            label="SPF", status=status, value=spf_txt[:120],
-            detail=detail, score=spf_score, max_score=WEIGHTS["SPF"],
-        ))
+        if spf_count != -1:
+            checks.append(MailCheckItem(
+                label="SPF", status=status, value=spf_txt[:120],
+                detail=detail, score=spf_score, max_score=WEIGHTS["SPF"],
+            ))
 
     # ── DKIM (20) ────────────────────────────────────────────────────────────
     dkim_item = None
-    kesif_mesgul = False
+    kesif_mesgul = dkim_bakilamadi = False
     selector = (payload.dkim_selector or "").strip()
     if selector:
         try:
             recs, _ms = await _run_query(f"{selector}._domainkey.{domain}", "TXT")
-        except Exception:
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
             recs = []
+        except Exception:
+            recs, dkim_bakilamadi = [], True
         if recs:
             dkim_item = (recs[0].value, selector)
     else:
@@ -184,27 +280,51 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
     if dkim_item:
         txt, sel = dkim_item
         parsed = parse_dkim(txt)
-        if not parsed["valid"]:
+        if not parsed["valid"] and null_mx:
+            checks.append(MailCheckItem(
+                label="DKIM", status="info", value=f"selector: {sel} · anahtar boş",
+                detail="E-posta kullanmayan alan adında anahtarın boş bırakılması doğru yapılandırmadır.",
+                score=0, max_score=0,
+            ))
+        elif not parsed["valid"]:
             checks.append(MailCheckItem(
                 label="DKIM", status="warning", value=f"selector: {sel}",
                 detail="Kayıt var ama public key (p=) boş — anahtar iptal edilmiş olabilir.",
                 score=5, max_score=WEIGHTS["DKIM"],
             ))
+        elif not parsed["anahtar_cozuldu"]:
+            checks.append(MailCheckItem(
+                label="DKIM", status="warning", value=f"selector: {sel}",
+                detail=(f"p= değeri geçerli bir {parsed['algorithm']} anahtarı değil — alıcı sunucular "
+                        "imzayı doğrulayamaz. Kayıt kopyalanırken bozulmuş olabilir."),
+                score=0, max_score=WEIGHTS["DKIM"],
+            ))
+        elif parsed["ed25519"]:
+            checks.append(MailCheckItem(
+                label="DKIM", status="healthy", value=f"selector: {sel} · Ed25519",
+                detail=("Ed25519 anahtarı (RFC 8463) — güçlü. Bazı alıcılar henüz doğrulamadığı için "
+                        "yanında bir RSA imzası da önerilir."),
+                score=WEIGHTS["DKIM"], max_score=WEIGHTS["DKIM"],
+            ))
         elif parsed["key_bits"] >= 1024:
             strong = parsed["key_bits"] >= 2048
             checks.append(MailCheckItem(
                 label="DKIM", status="healthy" if strong else "warning",
-                value=f"selector: {sel} · ~{parsed['key_bits']} bit {parsed['algorithm']}",
+                value=f"selector: {sel} · {parsed['key_bits']} bit {parsed['algorithm']}",
                 detail="Güçlü anahtar." if strong else "Anahtar 1024 bit — 2048+ önerilir.",
                 score=WEIGHTS["DKIM"] if strong else 14, max_score=WEIGHTS["DKIM"],
             ))
         else:
             checks.append(MailCheckItem(
                 label="DKIM", status="warning",
-                value=f"selector: {sel} · ~{parsed['key_bits']} bit",
+                value=f"selector: {sel} · {parsed['key_bits']} bit",
                 detail="Anahtar boyutu çok küçük — güvenlik riski.",
                 score=8, max_score=WEIGHTS["DKIM"],
             ))
+    elif dkim_bakilamadi:
+        checks.append(_bakilamadi(
+            "DKIM", f"'{selector}' selector'ı sorgulanamadı (zaman aşımı ya da SERVFAIL) — "
+                    "'DKIM yok' demek değildir."))
     elif kesif_mesgul:
         # "Bulunamadı" DEME: bakılamadı. Puan da kesilmez, satır bilgi olur.
         checks.append(MailCheckItem(
@@ -224,7 +344,17 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
     # ── DMARC (20) ───────────────────────────────────────────────────────────
     dmarc_res = await dns_core.resolve_async(f"_dmarc.{domain}", "TXT", timeout=5.0)
     dmarc_txts = [r for r in dmarc_res["records"] if r.lower().startswith("v=dmarc1")]
-    if not dmarc_txts:
+    if dmarc_res["status"] not in _KESIN:
+        checks.append(_bakilamadi(
+            "DMARC", "_dmarc sorgusu yanıt alamadı (zaman aşımı ya da SERVFAIL) — 'DMARC yok' demek değildir."))
+    elif len(dmarc_txts) > 1:
+        checks.append(MailCheckItem(
+            label="DMARC", status="warning", value=f"{len(dmarc_txts)} ayrı DMARC kaydı",
+            detail=("Birden fazla DMARC kaydı var — RFC 7489 §6.6.3 gereği alıcılar bu durumda "
+                    "DMARC'ı HİÇ uygulamaz. Kayıtlar tek kayıtta birleştirilmeli."),
+            score=0, max_score=WEIGHTS["DMARC"],
+        ))
+    elif not dmarc_txts:
         checks.append(MailCheckItem(
             label="DMARC", status="warning", value="DMARC kaydı yok",
             detail="SPF/DKIM başarısızlığında ne yapılacağı tanımsız — sahte mailler engellenmez.",
@@ -271,33 +401,44 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
             ))
 
         # PTR: ilk MX'in A kaydı → ters DNS
-        ptr_score = 0
-        ptr_status, ptr_value, ptr_detail = "warning", "Kontrol edilemedi", None
+        # Varsayılan "bakılamadı": eskiden 'warning' + puan kaybıydı — MX'in A
+        # kaydı zaman aşımına uğrayınca "PTR eksik" ile aynı görünüyordu.
+        ptr_score, ptr_max = 0, 0
+        ptr_status, ptr_value = "info", "Kontrol edilemedi"
+        ptr_detail = "MX sunucusunun adresi ya da ters DNS'i sorgulanamadı."
         a_res = await dns_core.resolve_async(first_mx, "A", timeout=5.0)
         if a_res["records"]:
             mx_ip = a_res["records"][0]
-            import dns.reversename
             rev_name = str(dns.reversename.from_address(mx_ip)).rstrip(".")
             ptr_res = await dns_core.resolve_async(rev_name, "PTR", timeout=5.0)
-            if ptr_res["records"]:
+            if ptr_res["status"] not in _KESIN:
+                pass                                        # bakılamadı
+            elif ptr_res["records"]:
+                ptr_max = WEIGHTS["PTR"]
                 ptr_score = WEIGHTS["PTR"]
                 ptr_status = "healthy"
                 ptr_value = f"{mx_ip} → {ptr_res['records'][0]}"
                 ptr_detail = "Ters DNS tanımlı — birçok alıcı sunucu bunu şart koşar."
             else:
+                ptr_max, ptr_status = WEIGHTS["PTR"], "warning"
                 ptr_value = f"{mx_ip} için PTR yok"
                 ptr_detail = "Ters DNS eksik — bazı alıcılar maili reddedebilir. Sunucu sağlayıcısından istenir."
         checks.append(MailCheckItem(
             label="PTR (Ters DNS)", status=ptr_status, value=ptr_value,
-            detail=ptr_detail, score=ptr_score, max_score=WEIGHTS["PTR"],
+            detail=ptr_detail, score=ptr_score, max_score=ptr_max,
         ))
     else:
+        # MX bilinmiyorsa (bakılamadı / Null MX) bu iki bölüm puan kaybettirmez;
+        # MX GERÇEKTEN yoksa kaybettirir (posta zaten teslim edilemez).
+        neden = ("MX kaydı olmadığından test edilemedi." if mx_durum in ("no_answer", "nxdomain")
+                 and not null_mx else "MX sunucusu belirlenemediğinden test edilemedi.")
+        kayip = mx_durum in ("no_answer", "nxdomain") and not null_mx
         checks.append(MailCheckItem(
-            label="SMTP (Port 25)", status="info", value="Atlandı",
-            detail="MX kaydı olmadığından test edilemedi.", score=0, max_score=WEIGHTS["SMTP"]))
+            label="SMTP (Port 25)", status="info", value="Atlandı", detail=neden,
+            score=0, max_score=WEIGHTS["SMTP"] if kayip else 0))
         checks.append(MailCheckItem(
-            label="PTR (Ters DNS)", status="info", value="Atlandı",
-            detail="MX kaydı olmadığından test edilemedi.", score=0, max_score=WEIGHTS["PTR"]))
+            label="PTR (Ters DNS)", status="info", value="Atlandı", detail=neden,
+            score=0, max_score=WEIGHTS["PTR"] if kayip else 0))
 
     # ── Toplam skor + özet ───────────────────────────────────────────────────
     score = sum(c.score for c in checks)
@@ -313,12 +454,38 @@ async def check_mail_health(request: Request, payload: MailHealthRequest):
     else:
         overall = "healthy"
 
-    if score >= 85:
+    if null_mx:
+        # E-posta KULLANMAYAN alan adı: puan "teslim edilebilirlik" ölçer ve
+        # burada anlamsızdır; asıl soru sahte gönderime kapalı mı.
+        spf_kapali = any(c.label == "SPF" and (c.value or "").lower().split()[-1:] == ["-all"]
+                         for c in checks)
+        dmarc_ret = any(c.label == "DMARC" and "reject" in (c.detail or "").lower() for c in checks)
+        if any(c.status == "error" for c in checks):
+            overall = "error"
+        else:
+            overall = "healthy" if spf_kapali and dmarc_ret else "warning"
+        summary = f"{domain} e-posta kullanmıyor (Null MX)."
+        if spf_kapali and dmarc_ret:
+            summary += " Sahte gönderime karşı doğru yapılandırılmış (SPF -all, DMARC reject)."
+        else:
+            summary += (" Bu alan adı adına sahte e-posta gönderilmesini engellemek için SPF "
+                        "'v=spf1 -all' ve DMARC 'p=reject' önerilir.")
+    bakilamayan = [c.label for c in checks if c.status == "info" and c.max_score == 0
+                   and c.value == "Kontrol edilemedi"]
+    if null_mx:
+        pass
+    elif olasi == 0:
+        summary = f"{domain} için e-posta altyapısı değerlendirilemedi."
+    elif score >= 85:
         summary = f"{domain} e-posta altyapısı sağlıklı görünüyor ({score}/100)."
     elif score >= 55:
         summary = f"{domain} e-posta altyapısında iyileştirilebilir noktalar var ({score}/100)."
     else:
         summary = f"{domain} e-posta altyapısında ciddi eksikler var ({score}/100) — teslim edilebilirlik risk altında."
+
+    if bakilamayan:
+        # "Sağlıklı" denirken doğrulanamayan satır sessizce geçmesin (CLAUDE.md)
+        summary += f" Doğrulanamayan: {', '.join(bakilamayan)}."
 
     return MailHealthResponse(
         domain=domain, score=score, checks=checks,

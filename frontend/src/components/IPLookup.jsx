@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
 
@@ -93,6 +94,7 @@ const NETWORK_TAGS = [
 
 export default function IPLookup() {
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult]   = useState(null)
   const [error, setError]     = useState('')
   const { target, setTarget, commitTarget } = useTarget()
@@ -100,16 +102,18 @@ export default function IPLookup() {
   const lookup = async (value) => {
     const q = value.trim()
     if (!q) return
+    const guncel = yeniIstek()
     setLoading(true)
     setError('')
     setResult(null)
     try {
       const res = await axios.get('/api/ip/lookup', { params: { q } })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       setError(apiHataMesaji(err, 'Sorgulama başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { SSL_TABS } from '../lib/sslTabs'
 import CopyButton from './CopyButton'
 import SSLChainCheck from './SSLChainCheck'
@@ -197,12 +198,14 @@ function StatusBadge({ isActive, isTrusted, daysRemaining }) {
 function SSLChecker({ isActive }) {
   const [port,   setPort]   = useState('443')
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result,  setResult]  = useState(null)
   const [error,   setError]   = useState('')
   const { target, commitTarget } = useTarget()
 
   const check = async (d) => {
     if (!d) return
+    const guncel = yeniIstek()
     setLoading(true)
     setError('')
     setResult(null)
@@ -210,11 +213,12 @@ function SSLChecker({ isActive }) {
       const res = await axios.get('/api/ssl/check', {
         params: { domain: d, port: parseInt(port, 10) || 443 },
       })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       setError(apiHataMesaji(err, 'Sorgulama başarısız'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

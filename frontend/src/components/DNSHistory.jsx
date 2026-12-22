@@ -1,27 +1,31 @@
 import { useState } from 'react'
 import axios from 'axios'
+import { useSonIstek } from '../lib/sonIstek'
 import { Search, Clock, Shield, Building2, Server, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Info } from 'lucide-react'
 import { useTarget, useCommittedTarget } from '../context/TargetContext'
 import { apiHataMesaji } from '../lib/apiHata'
 
 export default function DNSHistory() {
   const [loading, setLoading] = useState(false)
+  const yeniIstek = useSonIstek()
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const { target, commitTarget } = useTarget()
 
   const lookup = async (d) => {
+    const guncel = yeniIstek()
     setLoading(true)
     setError(null)
     setResult(null)
 
     try {
       const res = await axios.post('/api/dns-history/lookup', { domain: d })
-      setResult(res.data)
+      if (guncel()) setResult(res.data)
     } catch (err) {
+      if (!guncel()) return
       setError(apiHataMesaji(err, 'Sorgu sırasında bir hata oluştu.'))
     } finally {
-      setLoading(false)
+      if (guncel()) setLoading(false)
     }
   }
 

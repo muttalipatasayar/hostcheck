@@ -343,18 +343,42 @@ ERROR_DB = {
 }
 
 
-def analyze_error(http_status: int | None, platform: str = "auto", domain: str = "") -> dict | None:
-    """HTTP status koduna ve platforma göre hata analizi döndür"""
+# Platforma göre eşleme. Eskiden platform parametresi yok sayılıyordu: her 403
+# ve 503'e IIS adımları ("IIS Manager → Authentication…"), her 404/500'e Linux
+# adımları veriliyordu — nginx'teki bir 403'te teknisyen IIS izinlerine
+# bakmaya yönlendiriliyordu.
+_PLATFORM_ESLEME = {
+    "Windows/IIS": {403: "403", 503: "503"},
+    "Linux": {403: "403_linux", 404: "404_linux", 500: "500_linux", 503: "503_linux"},
+}
 
-    if http_status == 403:
-        return ERROR_DB.get("403")
-    elif http_status == 503:
-        return ERROR_DB.get("503")
-    elif http_status == 500:
-        return ERROR_DB.get("500_linux")
-    elif http_status == 404:
-        return ERROR_DB.get("404_linux")
+
+def sunucu_platformu(basliklar) -> str | None:
+    """Yanıt başlıklarından sunucu platformu; gizliyse None.
+
+    Cloudflare gibi bir vekil `Server` başlığını kendi adıyla değiştirir;
+    o durumda X-Powered-By / X-AspNet-Version gibi uygulama başlıklarına
+    bakılır. Hiçbiri yoksa platform TAHMİN EDİLMEZ.
+    """
+    server = (basliklar.get("server") or "").lower()
+    powered = (basliklar.get("x-powered-by") or "").lower()
+    if ("microsoft-iis" in server or "asp.net" in powered
+            or basliklar.get("x-aspnet-version") or basliklar.get("x-aspnetmvc-version")):
+        return "Windows/IIS"
+    if (any(k in server for k in ("nginx", "apache", "litespeed", "openresty"))
+            or "php" in powered):
+        return "Linux"
     return None
+
+
+def analyze_error(http_status: int | None, platform: str | None = None, domain: str = "") -> dict | None:
+    """HTTP durum koduna ve platforma göre hata analizi.
+
+    Platform bilinmiyorsa None: yanlış platformun adımlarını göstermek, hiç
+    göstermemekten kötüdür (teknisyen yanlış sunucuda zaman kaybeder).
+    """
+    anahtar = _PLATFORM_ESLEME.get(platform or "", {}).get(http_status)
+    return ERROR_DB.get(anahtar) if anahtar else None
 
 
 def get_error_by_key(key: str) -> dict | None:
