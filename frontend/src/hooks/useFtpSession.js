@@ -118,12 +118,18 @@ export function useFtpSession() {
   const readFile  = (path) => api({ method: 'get', url: '/api/ftp/file', params: { path } })
   const writeFile = (path, content) => api({ method: 'put', url: '/api/ftp/file', data: { path, content } })
 
+  // Gövde HAM dosya baytlarıdır; dizin ve ad başlıklarda (yüzde kodlamalı —
+  // başlıklar latin-1, Türkçe ad bozulmasın). Backend her kontrolü gövdeyi
+  // okumadan yapar ve gövdeyi diske almadan FTP'ye akıtır. multipart
+  // gönderilirse 415 döner.
   const upload = async (file, targetDir, onProgress) => {
-    const fd = new FormData()
-    fd.append('file', file)
-    fd.append('path', targetDir)
     return api({
-      method: 'post', url: '/api/ftp/upload', data: fd,
+      method: 'post', url: '/api/ftp/upload', data: file,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-FTP-Dizin': encodeURIComponent(targetDir),
+        'X-FTP-Dosya': encodeURIComponent(file.name),
+      },
       onUploadProgress: (e) => {
         if (e.total && onProgress) onProgress(Math.round((e.loaded / e.total) * 100))
       },

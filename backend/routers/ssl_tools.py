@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12, Encoding
 from cryptography.x509.oid import NameOID
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from net_validation import resolve_public_ips_async
 from rate_limiter import limiter
@@ -140,66 +140,150 @@ async def decode_csr(request: Request, payload: CSRDecodeRequest):
 
 # ── PFX Dönüştür ──────────────────────────────────────────────────────────────
 
+# Kimlik doğrulamasız bir uç. Eskiden sertifika, anahtar ve CA zinciri ANA
+# DÖNGÜDE ayrıştırılıyordu ve alanların boy sınırı yoktu. Ölçüldü: 12,6 KB'lık
+# bir RSA-16384 özel anahtarını yüklemek 50 sn CPU (RSA tutarlılık kontrolü:
+# asallık testleri) — tek istek tek worker'lı paneli, açık SSH/RDP oturumları
+# dahil, 50 sn donduruyordu. RSA-8192: 8 sn, sıradan RSA-4096: 0,5 sn.
+#
+# Şimdi: sınırlar → her şey kripto havuzunda → anahtar doğrulamasız yüklenir
+# (0,2 ms) ama ucuz iki kontrolle sınanır: açık kısmı sertifikanınkiyle aynı
+# mı, özel kısmı gerçekten o açık anahtara mı ait (imza turu). İkincisi
+# atlanan tutarlılık kontrolünün yerini tutar; ilki eskiden HİÇ yoktu —
+# yanlış anahtar verilince araç ÇALIŞMAYAN bir PFX'i hatasız indiriyordu.
+_PFX_ALAN_SINIRI = 64 * 1024
+_PFX_ZINCIR_SINIRI = 256 * 1024
+_PFX_AZAMI_CA = 20
+_RSA_AZAMI_BIT = 8192
+_PFX_SURESI = 15.0
+
+
 class PFXConvertRequest(BaseModel):
-    cert_pem: str
-    key_pem: str
-    ca_pem: Optional[str] = None
-    password: str = ""
+    cert_pem: str = Field(..., max_length=_PFX_ALAN_SINIRI)
+    key_pem: str = Field(..., max_length=_PFX_ALAN_SINIRI)
+    ca_pem: Optional[str] = Field(None, max_length=_PFX_ZINCIR_SINIRI)
+    password: str = Field("", max_length=256)
+
+
+class _PfxHatasi(Exception):
+    """Kullanıcıya gösterilecek 400 — `str(e)` teknisyen için Türkçe."""
+
+
+_DSA_AZAMI_BIT = 3072
+_DSA_ALT_GRUP_AZAMI_BIT = 256
+
+
+def _anahtar_boyutlari_makul(anahtar) -> None:
+    """İmzadan ÖNCE ucuz boyut/tutarlılık denetimi.
+
+    Doğrulama atlanınca (`unsafe_skip_rsa_key_validation`) OpenSSL yalnızca
+    modülü (n) boyutlandırır: CRT bileşenleri n'den çok büyük olabilir.
+    Ölçüldü: elle kurulmuş 31 KB'lık bir PEM (n 2048 bit, p 60000 bit) tavanı
+    geçiyor ve TEK imza 168 sn CPU harcıyordu — iki istek kripto havuzunun
+    iki thread'ini dakikalarca kilitleyip CSR/PFX araçlarını herkese
+    kapatıyordu. Buradaki kontroller Python tamsayı çarpımıdır (mikrosaniye).
+    """
+    from cryptography.hazmat.primitives.asymmetric import dsa
+    if isinstance(anahtar, rsa.RSAPrivateKey):
+        if anahtar.key_size > _RSA_AZAMI_BIT:
+            raise _PfxHatasi(f"RSA anahtarı {anahtar.key_size} bit — en fazla {_RSA_AZAMI_BIT} bit desteklenir")
+        s = anahtar.private_numbers()
+        n = s.public_numbers.n
+        if not (1 < s.p < n and 1 < s.q < n and s.p * s.q == n and 0 < s.d < n
+                and 0 <= s.dmp1 < s.p and 0 <= s.dmq1 < s.q and 0 <= s.iqmp < s.p):
+            raise _PfxHatasi("Private Key bozuk — RSA bileşenleri birbiriyle tutarsız")
+    elif isinstance(anahtar, dsa.DSAPrivateKey):
+        prm = anahtar.parameters().parameter_numbers()
+        if prm.p.bit_length() > _DSA_AZAMI_BIT or prm.q.bit_length() > _DSA_ALT_GRUP_AZAMI_BIT:
+            raise _PfxHatasi(f"DSA anahtarı desteklenen boyutun üstünde (en fazla {_DSA_AZAMI_BIT}/"
+                             f"{_DSA_ALT_GRUP_AZAMI_BIT} bit)")
+        if not (1 < prm.g < prm.p and 0 < anahtar.private_numbers().x < prm.q):
+            raise _PfxHatasi("Private Key bozuk — DSA parametreleri tutarsız")
+
+
+def _imza_turu(anahtar, acik) -> bool:
+    """Özel anahtar, verilen açık anahtarla doğrulanan bir imza üretiyor mu."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, padding
+    veri = b"hostcheck-pfx-anahtar-denetimi"
+    try:
+        if isinstance(anahtar, rsa.RSAPrivateKey):
+            imza = anahtar.sign(veri, padding.PKCS1v15(), hashes.SHA256())
+            acik.verify(imza, veri, padding.PKCS1v15(), hashes.SHA256())
+        elif isinstance(anahtar, ec.EllipticCurvePrivateKey):
+            imza = anahtar.sign(veri, ec.ECDSA(hashes.SHA256()))
+            acik.verify(imza, veri, ec.ECDSA(hashes.SHA256()))
+        elif isinstance(anahtar, dsa.DSAPrivateKey):
+            imza = anahtar.sign(veri, hashes.SHA256())
+            acik.verify(imza, veri, hashes.SHA256())
+        elif isinstance(anahtar, (ed25519.Ed25519PrivateKey, ed448.Ed448PrivateKey)):
+            acik.verify(anahtar.sign(veri), veri)
+        else:
+            return False
+    except (InvalidSignature, ValueError, TypeError):
+        return False
+    return True
+
+
+def _pfx_olustur(cert_pem: str, key_pem: str, ca_pem: Optional[str], parola: str) -> bytes:
+    """Senkron — _CRYPTO_EXECUTOR içinde. Kullanıcı hatası _PfxHatasi yükseltir."""
+    try:
+        cert = x509.load_pem_x509_certificate(cert_pem.strip().encode())
+    except Exception:
+        raise _PfxHatasi("Geçersiz sertifika (CRT/PEM) formatı")
+
+    try:
+        anahtar = serialization.load_pem_private_key(
+            key_pem.strip().encode(), password=None, unsafe_skip_rsa_key_validation=True)
+    except TypeError:
+        raise _PfxHatasi("Private Key parolayla şifrelenmiş — şifresiz (BEGIN PRIVATE KEY) anahtar girin")
+    except Exception:
+        raise _PfxHatasi("Geçersiz Private Key formatı")
+    _anahtar_boyutlari_makul(anahtar)
+
+    acik = cert.public_key()
+    spki = (Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    if anahtar.public_key().public_bytes(*spki) != acik.public_bytes(*spki):
+        raise _PfxHatasi("Private Key bu sertifikaya ait değil — sertifikayla birlikte üretilen "
+                         "anahtarı girin (yanlış anahtarla oluşan PFX sunucuda çalışmaz)")
+    if not _imza_turu(anahtar, acik):
+        raise _PfxHatasi("Private Key bozuk — açık kısmı sertifikayla eşleşiyor ama geçerli imza "
+                         "üretmiyor. Anahtar kopyalanırken bozulmuş olabilir.")
+
+    ca_certs = []
+    if ca_pem and ca_pem.strip():
+        parcalar = [p.strip() for p in ca_pem.strip().encode().split(b"-----END CERTIFICATE-----")]
+        parcalar = [p for p in parcalar if p]
+        if len(parcalar) > _PFX_AZAMI_CA:
+            raise _PfxHatasi(f"CA zincirinde en fazla {_PFX_AZAMI_CA} sertifika olabilir")
+        for p in parcalar:
+            try:
+                ca_certs.append(x509.load_pem_x509_certificate(p + b"\n-----END CERTIFICATE-----\n"))
+            except Exception:
+                pass
+        if not ca_certs:
+            raise _PfxHatasi("Geçersiz CA sertifika formatı")
+
+    sifreleme = (serialization.BestAvailableEncryption(parola.encode()) if parola
+                 else serialization.NoEncryption())
+    return pkcs12.serialize_key_and_certificates(
+        name=b"certificate", key=anahtar, cert=cert,
+        cas=ca_certs or None, encryption_algorithm=sifreleme)
 
 
 @router.post("/pfx-convert")
 @limiter.limit("20/minute")
 async def convert_pfx(request: Request, payload: PFXConvertRequest):
-    # Sertifika
     try:
-        cert = x509.load_pem_x509_certificate(payload.cert_pem.strip().encode())
-    except Exception:
-        raise HTTPException(status_code=400, detail="Geçersiz sertifika (CRT/PEM) formatı")
-
-    # Private key
-    try:
-        private_key = serialization.load_pem_private_key(
-            payload.key_pem.strip().encode(),
-            password=None,
-        )
-    except Exception:
-        raise HTTPException(status_code=400, detail="Geçersiz Private Key formatı")
-
-    # CA zinciri (opsiyonel, birden fazla sertifika olabilir)
-    ca_certs = []
-    if payload.ca_pem and payload.ca_pem.strip():
-        raw = payload.ca_pem.strip().encode()
-        parts = raw.split(b"-----END CERTIFICATE-----")
-        for part in parts:
-            part = part.strip()
-            if not part:
-                continue
-            pem_block = part + b"\n-----END CERTIFICATE-----\n"
-            try:
-                ca_certs.append(x509.load_pem_x509_certificate(pem_block))
-            except Exception:
-                pass
-        if not ca_certs:
-            raise HTTPException(status_code=400, detail="Geçersiz CA sertifika formatı")
-
-    password_bytes = payload.password.encode() if payload.password else None
-    enc = (
-        serialization.BestAvailableEncryption(password_bytes)
-        if password_bytes
-        else serialization.NoEncryption()
-    )
-
-    try:
-        # Parola verildiğinde KDF iterasyonları CPU harcar → executor'da çalıştır
-        pfx_data = await _run_crypto(
-            lambda: pkcs12.serialize_key_and_certificates(
-                name=b"certificate",
-                key=private_key,
-                cert=cert,
-                cas=ca_certs if ca_certs else None,
-                encryption_algorithm=enc,
-            )
-        )
+        pfx_data = await asyncio.wait_for(
+            _run_crypto(_pfx_olustur, payload.cert_pem, payload.key_pem,
+                        payload.ca_pem, payload.password),
+            _PFX_SURESI)
+    except _PfxHatasi as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=503, detail="PFX oluşturma zaman aşımına uğradı — tekrar deneyin")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"PFX oluşturulamadı: {str(e)[:120]}")
 

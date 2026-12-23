@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import anyio
-from fastapi import APIRouter, Form, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -632,21 +632,75 @@ async def write_file(request: Request, body: WriteBody, x_ftp_session: Optional[
 
 # ── Yükleme ───────────────────────────────────────────────────────────────────
 
+# Gövde AKIŞLA FTP sunucusuna gider — diske ya da belleğe alınmaz.
+#
+# Eskiden uç `UploadFile` alıyordu: FastAPI gövdenin TAMAMINI uç çağrılmadan
+# önce okur (Starlette 1 MB'tan sonrasını diske yazar). Oturum, dosya adı,
+# boyut ve rate limit (slowapi de ucu sarar) ancak 550 MB indikten SONRA
+# kontrol ediliyordu: geçersiz oturum jetonuyla bile her istek 401 dönmeden
+# önce diske 550 MB yazdırabiliyordu. multipart/form-data "basit istek"
+# olduğundan, kötü niyetli bir sayfa operatörün tarayıcısının önbellekteki
+# Basic Auth'uyla bu gövdeyi gönderebiliyordu.
+#
+# Şimdi: dizin ve ad başlıklarda (yüzde kodlamalı UTF-8 — başlıklar latin-1),
+# gövde ham bayt (application/octet-stream → CORS ön kontrolü zorunlu).
+# Uç yalnızca başlık parametresi aldığı için FastAPI gövdeyi okumaz; her
+# kontrol tek bayt okunmadan yapılır.
+_YUKLEME_BOSTA = 60.0      # istemci bu kadar sn veri göndermezse yükleme kesilir
+
+
+def _baslik_coz(deger: Optional[str], ad: str) -> str:
+    if deger is None:
+        raise HTTPException(400, f"{ad} başlığı eksik")
+    try:
+        return urllib.parse.unquote(deger, encoding="utf-8", errors="strict")
+    except UnicodeDecodeError:
+        raise HTTPException(400, f"{ad} başlığı geçerli UTF-8 değil")
+
+
+async def _govde_parcalari(request: Request):
+    """İstek gövdesi; istemci `_YUKLEME_BOSTA` sn susarsa TimeoutError.
+
+    Yükleme süresince oturum kilidi tutulur — veri göndermeyen bir istemci
+    oturumu (ve FTP kontrol bağlantısını) sonsuza dek kilitlemesin.
+    """
+    akis = request.stream().__aiter__()
+    while True:
+        try:
+            parca = await asyncio.wait_for(akis.__anext__(), _YUKLEME_BOSTA)
+        except StopAsyncIteration:
+            return
+        except asyncio.TimeoutError:
+            raise HTTPException(408, f"Yükleme {int(_YUKLEME_BOSTA)} sn veri gelmediği için kesildi")
+        if parca:
+            yield parca
+
+
 @router.post("/upload")
 @limiter.limit("60/minute")
 async def upload(
     request: Request,
-    file: UploadFile,
-    path: str = Form("/"),
     x_ftp_session: Optional[str] = Header(default=None),
+    x_ftp_dizin: Optional[str] = Header(default="/"),
+    x_ftp_dosya: Optional[str] = Header(default=None),
 ):
     sess = get_session(x_ftp_session)
-    filename = (file.filename or "dosya").replace("\\", "/").rsplit("/", 1)[-1]
+    tur = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    if tur.startswith("multipart/"):
+        # Dağıtımdan önce açılmış sekme eski biçimde gönderiyor
+        raise HTTPException(415, "Panel güncellendi — sayfayı yenileyip dosyayı tekrar yükleyin")
+    if tur != "application/octet-stream":
+        raise HTTPException(415, "Yükleme gövdesi application/octet-stream olmalı")
+    path = _baslik_coz(x_ftp_dizin, "X-FTP-Dizin")
+    filename = _baslik_coz(x_ftp_dosya, "X-FTP-Dosya").replace("\\", "/").rsplit("/", 1)[-1]
     if not filename or filename in (".", "..") or re.search(r"[\x00-\x1f\x7f]", filename):
         raise HTTPException(400, "Geçersiz dosya adı")
-    # Sunucuya dokunmadan önce: Starlette gövdeyi zaten diske almış, boyut belli
-    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Dosya {MAX_UPLOAD_BYTES // (1024*1024)} MB yükleme sınırını aşıyor")
+    beyan = request.headers.get("content-length")
+    if beyan is not None:
+        if not beyan.isdigit():
+            raise HTTPException(400, "Geçersiz Content-Length")
+        if int(beyan) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, f"Dosya {MAX_UPLOAD_BYTES // (1024*1024)} MB yükleme sınırını aşıyor")
     target_user_path = path.rstrip("/") + "/" + filename
 
     written = 0
@@ -670,10 +724,7 @@ async def upload(
         handle = await run_ftp(sess.backend.open_write, real)
         tamam = False
         try:
-            while True:
-                chunk = await file.read(CHUNK)
-                if not chunk:
-                    break
+            async for chunk in _govde_parcalari(request):
                 written += len(chunk)
                 if written > MAX_UPLOAD_BYTES:
                     raise HTTPException(

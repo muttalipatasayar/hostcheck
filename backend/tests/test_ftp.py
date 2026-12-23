@@ -16,7 +16,6 @@ Neden bu testler var — her biri sessizce yanlış sonuç üretebilecek bir yer
 """
 import asyncio
 import ftplib
-import io
 import ipaddress
 import logging
 import os
@@ -31,7 +30,6 @@ from fastapi.testclient import TestClient
 from pyftpdlib.authorizers import DummyAuthorizer
 from pyftpdlib.handlers import FTPHandler, TLS_FTPHandler
 from pyftpdlib.servers import FTPServer
-from starlette.datastructures import Headers, UploadFile
 from starlette.requests import Request
 
 import main
@@ -149,6 +147,29 @@ def _oturum_basligi(istemci, port):
     r = _baglan(istemci, port)
     assert r.status_code == 200, r.text
     return {"X-FTP-Session": r.json()["session_id"]}
+
+
+def _yukle(istemci, h, dizin, ad, icerik):
+    """Yükleme sözleşmesi: ham gövde + yüzde kodlamalı dizin/ad başlıkları."""
+    from urllib.parse import quote
+    return istemci.post("/api/ftp/upload", content=icerik, headers={
+        **h, "Content-Type": "application/octet-stream",
+        "X-FTP-Dizin": quote(dizin), "X-FTP-Dosya": quote(ad)})
+
+
+def _govde_istegi(govde: bytes, parca: int = 64 * 1024):
+    """Uç fonksiyonu doğrudan çağıran testler için: gövdeyi parça parça veren istek."""
+    parcalar = [govde[i:i + parca] for i in range(0, len(govde), parca)] or [b""]
+
+    async def receive():
+        if parcalar:
+            p = parcalar.pop(0)
+            return {"type": "http.request", "body": p, "more_body": bool(parcalar)}
+        return {"type": "http.disconnect"}
+
+    return Request({"type": "http", "method": "POST", "path": "/api/ftp/upload",
+                    "headers": [(b"content-type", b"application/octet-stream")],
+                    "query_string": b"", "client": ("127.0.0.1", 1), "app": main.app}, receive)
 
 
 def _backend(port) -> fb.DuzFtpBackend:
@@ -369,8 +390,7 @@ def test_dosya_yasam_dongusu(istemci, ftp_sunucu, loopback_izni):
 
     assert istemci.post("/api/ftp/mkdir", json={"path": "/site"}, headers=h).status_code == 200
     icerik = os.urandom(300_000)
-    r = istemci.post("/api/ftp/upload", data={"path": "/site"},
-                     files={"file": ("veri ğ.bin", icerik)}, headers=h)
+    r = _yukle(istemci, h, "/site", "veri ğ.bin", icerik)
     assert r.status_code == 200, r.text
     assert (kok / "site" / "veri ğ.bin").read_bytes() == icerik
 
@@ -471,7 +491,7 @@ def test_yukleme_siniri_sunucuya_dokunmadan(istemci, ftp_sunucu, loopback_izni, 
     port, kok = ftp_sunucu()
     h = _oturum_basligi(istemci, port)
     monkeypatch.setattr(oturum, "MAX_UPLOAD_BYTES", 1000)
-    r = istemci.post("/api/ftp/upload", data={"path": "/"}, files={"file": ("buyuk.bin", b"x" * 5000)}, headers=h)
+    r = _yukle(istemci, h, "/", "buyuk.bin", b"x" * 5000)
     assert r.status_code == 413
     assert not (kok / "buyuk.bin").exists()
 
@@ -480,7 +500,7 @@ def test_yukleme_siniri_sunucuya_dokunmadan(istemci, ftp_sunucu, loopback_izni, 
 def test_yukleme_nokta_adlari_reddedilir(istemci, ftp_sunucu, loopback_izni, ad):
     port, _ = ftp_sunucu()
     h = _oturum_basligi(istemci, port)
-    r = istemci.post("/api/ftp/upload", data={"path": "/"}, files={"file": (ad, b"x")}, headers=h)
+    r = _yukle(istemci, h, "/", ad, b"x")
     assert r.status_code == 400
 
 
@@ -495,10 +515,8 @@ def test_akista_sinir_asilirsa_yarim_dosya_silinir(ftp_sunucu, loopback_izni, mo
     async def senaryo():
         yanit = await oturum.create_session(istek, oturum.SessionRequest(
             host="127.0.0.1", port=port, username=KULLANICI, password=SIFRE))
-        dosya = UploadFile(io.BytesIO(b"y" * 300_000), filename="yarim.bin", size=None,
-                           headers=Headers({}))
         with pytest.raises(HTTPException) as e:
-            await oturum.upload(istek, dosya, "/", yanit.session_id)
+            await oturum.upload(_govde_istegi(b"y" * 300_000), yanit.session_id, "/", "yarim.bin")
         assert e.value.status_code == 413
         sonuc = await oturum.list_dir(istek, "/", yanit.session_id)
         return sonuc
@@ -521,10 +539,8 @@ def test_basarisiz_yukleme_mevcut_dosyayi_silmez(ftp_sunucu, loopback_izni, monk
     async def senaryo():
         yanit = await oturum.create_session(istek, oturum.SessionRequest(
             host="127.0.0.1", port=port, username=KULLANICI, password=SIFRE))
-        dosya = UploadFile(io.BytesIO(b"y" * 300_000), filename="wp-config.php", size=None,
-                           headers=Headers({}))
         with pytest.raises(HTTPException) as e:
-            await oturum.upload(istek, dosya, "/", yanit.session_id)
+            await oturum.upload(_govde_istegi(b"y" * 300_000), yanit.session_id, "/", "wp-config.php")
         return e.value
 
     hata = asyncio.run(senaryo())

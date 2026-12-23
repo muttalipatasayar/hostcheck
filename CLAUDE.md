@@ -171,8 +171,11 @@ Until 6 Dec 2026 the page had **none** — the panel could be framed (clickjacki
   - *Open tools* → `resolve_public_ips_async(host, port)`: public addresses only (`is_global`, so CGNAT 100.64/10 is out). The server's **own** public IP is allowed only on standard web/mail/FTP ports (`_KENDI_IP_IZINLI_PORTLAR`): sites hosted on this box must stay checkable, but traffic to the own IP flows over `lo` and reaches ports ufw closes externally.
   - *Basic-Auth tools (SSH, RDP, FTP)* → `yonetici_hedefini_coz(host, port)`: private networks **allowed** (technicians reach internal hosting servers), but loopback, link-local/metadata, the server's own addresses and container bridges (guacd on 172.17.0.x) are refused. SSH and RDP skipped this until 22 Dec 2026 — with root password login enabled and fail2ban ignoring 127.0.0.1 that made `/api/ssh/ws` an unthrottled root brute-forcer. Always connect to the returned IP (RDP hands the IP to guacd).
 - `rate_limiter.limiter` — slowapi. Apply as `@router.get(...)` then `@limiter.limit("N/minute")` (limiter must be the *inner* decorator), and the endpoint function **must** take `request: Request` or slowapi raises at runtime. Every endpoint that costs anything (an outbound connection, a DNS fan-out, CPU, a DB write) carries a limit; keep it that way when adding endpoints.
+  - **slowapi and Pydantic run AFTER the body is read.** FastAPI reads the whole request body (JSON into memory, `UploadFile` spooled to disk) before calling the endpoint function, so neither the rate limit nor `max_length` protects against a huge body. `govde_siniri.GovdeSiniri` (innermost middleware) rejects by `Content-Length` before a byte is read and counts chunked bodies: 2 MB default, 8 MB under `/api/ftp/`, `/api/ftp/upload` exempt (exact match — it streams and enforces its own cap). nginx still allows 550 MB **server-wide** (set for FTP); a 100 MB JSON body raised RSS by 300 MB, and two 550 MB ones would OOM-kill uvicorn and drop every SSH/RDP/FTP session.
 - `ws_utils.check_origin()` — call it **before** `websocket.accept()` on every WebSocket endpoint. WebSocket handshakes are not subject to CORS, and Basic Auth is ambient, so without this a malicious page can open a socket from the operator's browser (CSWSH).
 - `error_analysis.ERROR_DB` — HTTP status → cause list, technician steps, and a customer-facing Turkish draft. Consumed by `quick_check` to enrich failing checks.
+
+**Untrusted keys and certificates are parsed in `ssl_tools._CRYPTO_EXECUTOR`, never on the loop** — and a private key's *size* is not its cost. Loading an RSA-16384 key with validation took 50 s of CPU (the whole panel frozen); `pfx-convert` therefore loads with `unsafe_skip_rsa_key_validation=True` and replaces the skipped check with cheap ones (`_anahtar_boyutlari_makul`: modulus cap, `p·q == n` and CRT components below their moduli; DSA p/q caps) plus a sign/verify round trip against the certificate's public key. Do not drop the component check: a hand-built 31 KB PEM with n = 2048 bits but p = 60000 bits passes the modulus cap and one signature took 168 s.
 
 **Blocking I/O must go through `run_in_executor`.** DNS (dnspython), raw WHOIS over port 43, synchronous SSL handshakes, and Playwright are all blocking; every call site wraps them and adds an `asyncio.wait_for` timeout. Playwright additionally uses its own `ThreadPoolExecutor` because `sync_playwright` needs a thread with no running event loop.
 
@@ -323,6 +326,15 @@ Things that will bite you here:
   bazı sunucularda glob'tur (`[köşeli]` adlı dizin).
 - **Tel kodlaması latin-1** (bayt-şeffaf): ftplib'in utf-8 varsayılanı tek bir
   cp1254 dosya adında tüm listelemeyi düşürürdü.
+- **Yükleme sözleşmesi: ham gövde + başlıklar.** `POST /api/ftp/upload`,
+  `Content-Type: application/octet-stream`, dizin ve ad `X-FTP-Dizin` /
+  `X-FTP-Dosya` başlıklarında (yüzde kodlamalı UTF-8). Uç yalnızca başlık
+  parametresi aldığından FastAPI gövdeyi okumaz: oturum, ad, boy ve rate limit
+  tek bayt okunmadan kontrol edilir, gövde diske inmeden FTP'ye akar.
+  `UploadFile`'a geri DÖNMEYİN — o, 550 MB'ı diske aldıktan SONRA 401
+  dönüyordu; multipart "basit istek" olduğundan başka bir site operatörün
+  Basic Auth'uyla bunu tetikleyebiliyordu. Parça başına `_YUKLEME_BOSTA`
+  süresi var: yükleme boyunca oturum kilidi tutulur.
 - **Başarısız yükleme yalnızca KENDİ yarattığı dosyayı siler.** Hedef önceden
   varsa DELE gönderilmez: atomik yükleme yapan sunucularda (ProFTPD
   HiddenStores, Pure-FTPd NoTruncate) orijinal sağlamdır; teknisyen uyarılır.

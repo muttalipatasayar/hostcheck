@@ -15,6 +15,8 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from govde_siniri import GovdeSiniri
+
 from db_migrate import run_migrations
 from rate_limiter import limiter
 from routers import quick_check, screenshot, ssl_tools, dns_toolbox, dns_history, dns_propagation, blacklist, mail_health, ssh, rdp, ip_lookup, hazir_yanitlar
@@ -109,6 +111,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         return response
 
+# Gövde sınırı EN İÇTE: 413 yanıtı da güvenlik başlıklarını ve CORS'u taşısın.
+# Starlette ara katmanları ters sırayla sarar — önce eklenen en içte kalır.
+app.add_middleware(GovdeSiniri)
 app.add_middleware(SecurityHeadersMiddleware)
 
 # ── Rate limiter ──────────────────────────────────────────────────────────────
